@@ -3680,20 +3680,39 @@ cloudPull();
 </script>
 <div class="modal-backdrop" id="zModal"><div class="modal" style="max-height:90vh;overflow:auto">
 <h3>📝 Заява на відпустку</h3>
-<style>#zModal label{display:block;margin:8px 0 2px;font-size:12px}#zModal input,#zModal select,#zModal textarea{width:100%;box-sizing:border-box}</style>
+<style>
+#zModal .modal{width:min(1100px,96vw);max-width:none;box-sizing:border-box}
+#zModal h3{margin:0 0 12px}
+.zg{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px}
+#zModal label{display:block;margin:10px 0 3px;font-size:12px;font-weight:600;color:var(--muted)}
+#zModal input,#zModal select,#zModal textarea{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font:inherit;font-size:14px;background:#fff}
+#zModal input:focus,#zModal select:focus,#zModal textarea:focus{outline:2px solid #0057b8;border-color:transparent}
+#zModal details{margin-top:12px;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;background:#f8fafc}
+#zModal summary{cursor:pointer;font-weight:600;font-size:13px}
+.z2{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+#zHint:not(:empty){background:#eff6ff;border-radius:8px;padding:6px 10px}
+#zView{width:100%;height:100%;min-height:520px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;box-shadow:0 4px 14px #0001}
+.zb{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px;position:sticky;bottom:-24px;background:#fff;padding:10px 0;border-top:1px solid #e2e8f0}
+@media(max-width:760px){.zg{grid-template-columns:1fr}#zView{min-height:420px}}
+</style>
+<div class="zg"><div>
 <label>Працівник</label><select id="zEmp" onchange="zFill()"></select>
 <label>Вид відпустки</label><select id="zType" onchange="zBasis()"></select>
-<label>Кому (посада, у давальному відмінку)</label><input id="zTo" value="Голові Державної служби України у справах дітей">
+<details><summary>Кому подається</summary><label>Посада (давальний відмінок)</label><input id="zTo" value="Голові Державної служби України у справах дітей">
 <label>Прізвище та ініціали адресата (давальний)</label><input id="zToName">
 <label>Ініціали та прізвище Голови (для погодження)</label><input id="zHead">
-<label>Посада і підрозділ заявника (родовий) — перевірте</label><textarea id="zPos" rows="3"></textarea>
+</details>
+<details open><summary>Шапка заявника — перевірте відмінки</summary><label>Посада і підрозділ заявника (родовий) — перевірте</label><textarea id="zPos" rows="3"></textarea>
 <label>ПІБ заявника (родовий) — перевірте</label><input id="zName">
-<label>Перший день відпустки</label><input type="date" id="zFrom">
-<label>Кількість календарних днів</label><input type="number" id="zDays" min="1" value="14">
-<label>Період роботи (лише для щорічної)</label><input id="zYear" placeholder="з 06.08.2026 по 05.08.2027">
+</details>
+<div class="z2"><div><label>Перший день відпустки</label><input type="date" id="zFrom"></div><div><label>Днів</label><input type="number" id="zDays" min="1" value="14"></div></div>
+<div id="zAnnual"><label>Дата прийняття на роботу (вкажіть один раз)</label><input type="date" id="zHire"><label>Період роботи</label><input id="zYear" placeholder="з 06.08.2026 по 05.08.2027"></div>
+<div id="zHint" style="font-size:12px;margin-top:6px"></div>
 <label>Підстава</label><textarea id="zBase" rows="2"></textarea>
 <label>Додатки (за потреби)</label><input id="zAdd">
-<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
+</div><iframe title="Попередній перегляд заяви" id="zView" ></iframe>
+</div>
+<div class="zb"><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-outline" onclick="zToSchedule()">📅 У графік відпусток</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
 </div></div>
 <script>
 const Z_GEN = {d01:"Департаменту розвитку сімейних форм виховання та усиновлення",d02:"Департаменту надання соціальної підтримки у сфері захисту прав дітей",d03:"Департаменту моніторингу та захисту прав дітей",d04:"Управління координації та методичного забезпечення з питань захисту прав дітей",d05:"Відділу запобігання дитячій бездоглядності та насильству стосовно дітей",d06:"Управління фінансового забезпечення, бухгалтерського обліку та звітності",d07:"Управління документообігу",d08:"Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва",d09:"Управління правового забезпечення",d10:"Відділу управління персоналом",d11:"Відділу з питань цифрового розвитку та інновацій, цифрових трансформацій і цифровізації",d12:"Відділу матеріально-технічного та господарського забезпечення",d13:"Сектору з кіберзахисту",d14:"Сектору внутрішнього аудиту",d15:"Сектору з питань публічних закупівель",d16:"Сектору з питань запобігання корупції",d17:"головного спеціаліста з мобілізаційної роботи",d18:"головного спеціаліста з режимно-секретної роботи",d19:"головного спеціаліста з охорони праці та цивільного захисту"};
@@ -3728,6 +3747,15 @@ function zGen(full) {
 function zPosGen(t) {
   return t.replace(/головний/i,"головного").replace(/провідний/i,"провідного").replace(/спеціаліст(?!а)/i,"спеціаліста").replace(/начальник(?!а)/i,"начальника").replace(/заступник(?!а)/i,"заступника").replace(/завідувач(?!а)/i,"завідувача").replace(/директор(?!а)/i,"директора");
 }
+// Прибирає з посади назву підрозділу, яка вже є далі в шапці
+function zCut(pos, unit) {
+  const low = unit.toLowerCase();
+  for (const m of pos.matchAll(/(^|\s)(управл|відділ|сектор|департамент)[а-яіїє]*/gi)) {
+    const rest = pos.slice(m.index + m[0].length).trim().toLowerCase();
+    if (low.startsWith(m[2].toLowerCase()) && (!rest || low.includes(rest))) return pos.slice(0, m.index).trim();
+  }
+  return pos;
+}
 function zFill() {
   const e = state.employees[zEl("zEmp").value] || {name:"",dept:""};
   const i = e.name.indexOf(","), fio = i < 0 ? e.name : e.name.slice(0,i), pos = i < 0 ? "" : zPosGen(e.name.slice(i+1).trim());
@@ -3736,7 +3764,7 @@ function zFill() {
   const sub = (e.dept || "").replace(/\s+/g," ").trim();
   if (sub && sub !== getDept(id).name) unit = sub.replace(/^Відділ(?=\s)/,"відділу").replace(/^Сектор(?=\s)/,"сектору") + " " + main;
   zEl("zName").value = zGen(fio);
-  zEl("zPos").value = ["d17","d18","d19"].includes(id) ? main : (pos + " " + unit).trim();
+  zEl("zPos").value = ["d17","d18","d19"].includes(id) ? main : (zCut(pos, unit) + " " + unit).trim();
 }
 function zBasis() { zEl("zBase").value = Z_T[zEl("zType").value][1]; }
 function openZayava() {
@@ -3744,7 +3772,7 @@ function openZayava() {
   zEl("zType").innerHTML = Z_T.map((t,i) => `<option value="${i}">${t[0]}</option>`).join("");
   try { zEl("zToName").value = localStorage.getItem("zToName") || ""; } catch (e) {}
   try { zEl("zHead").value = localStorage.getItem("zHead") || ""; } catch (e) {}
-  zFill(); zBasis(); zEl("zModal").classList.add("open");
+  zFill(); zBasis(); zEl("zModal").classList.add("open"); zUpdate();
 }
 function zWords(n) {
   const u = ["","один","два","три","чотири","п’ять","шість","сім","вісім","дев’ять","десять","одинадцять","дванадцять","тринадцять","чотирнадцять","п’ятнадцять","шістнадцять","сімнадцять","вісімнадцять","дев’ятнадцять"];
@@ -3757,23 +3785,63 @@ function zWords(n) {
 function zHtml() {
   const v = id => psEsc(zEl(id).value.trim()), t = Z_T[zEl("zType").value];
   const a = new Date(zEl("zFrom").value + "T12:00"), n = parseInt(zEl("zDays").value,10);
-  if (isNaN(a) || !(n > 0)) { alert("Вкажіть дату початку та кількість днів"); return ""; }
+  if (isNaN(a) || !(n > 0)) return "";
   const from = a.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*р\.?$/, " року");
   const days = n%10===1 && n%100!==11 ? "календарний день" : [2,3,4].includes(n%10) && ![12,13,14].includes(n%100) ? "календарні дні" : "календарних днів";
   const emp = state.employees[zEl("zEmp").value] || { name: "" };
   const p = emp.name.split(",")[0].trim().split(/\s+/);
   const short = p.length === 3 ? `${p[0]} ${p[1][0]}.${p[2][0]}.` : p.join(" ");
-  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}.s{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
+  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}@media screen{body{padding:0 12px}}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}.s{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
 <div class="to">${v("zTo")}<br>${v("zToName") || "____________________"}<br>${v("zPos")}<br>${v("zName")}</div>
 <h3>ЗАЯВА</h3><p>Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}.</p>
 ${v("zAdd") ? `<p>Додатки: ${v("zAdd")}.</p>` : ""}
-<div class="s"><span>«___» ________ 20__ р.</span><span>______________<br><small>(підпис)</small></span><span>${psEsc(short)}</span></div>
+<div class="s"><span>«___»&nbsp;______&nbsp;20__&nbsp;р.</span><span>______________<br><small>(підпис)</small></span><span>${psEsc(short)}</span></div>
 <div class="r"><span>ПОГОДЖЕНО<br>Керівник структурного підрозділу</span><span>______________</span></div>
 <div class="r"><span>Відділ управління персоналом</span><span>______________</span></div>
 <div class="r"><span>ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</span><span>______________ ${v("zHead")}<br>«___» ________ 20__ р.</span></div>`;
 }
+// Робочий рік, на який припадає перший день відпустки
+function zPeriod() {
+  const h = zEl("zHire").value, a = zEl("zFrom").value;
+  if (!h || !a || a < h) return;
+  const hire = new Date(h + "T12:00"), from = new Date(a + "T12:00");
+  const at = y => new Date(y, hire.getMonth(), hire.getDate(), 12);
+  let y = from.getFullYear(); if (at(y) > from) y--;
+  const end = at(y + 1); end.setDate(end.getDate() - 1);
+  zEl("zYear").value = `з ${at(y).toLocaleDateString("uk-UA")} по ${end.toLocaleDateString("uk-UA")}`;
+}
+function zUpdate(ev) {
+  const id = ev && ev.target.id, emp = state.employees[zEl("zEmp").value];
+  const key = "zHire_" + state.currentDept + "_" + (emp && emp.id);
+  try {
+    if (id === "zHire") localStorage.setItem(key, zEl("zHire").value);
+    else if (!id || id === "zEmp") { zEl("zHire").value = localStorage.getItem(key) || ""; zEl("zYear").value = ""; }
+  } catch (e) {}
+  if (id !== "zYear") zPeriod();
+  zEl("zAnnual").style.display = Z_T[zEl("zType").value][2] ? "" : "none";
+  const a = new Date(zEl("zFrom").value + "T12:00"), n = parseInt(zEl("zDays").value, 10);
+  let hint = "";
+  if (!isNaN(a) && n > 0) { a.setDate(a.getDate() + n - 1); hint = "Останній день відпустки: " + a.toLocaleDateString("uk-UA"); }
+  zEl("zHint").textContent = hint;
+  zEl("zView").srcdoc = zHtml() || "<p style='font-family:sans-serif;color:#777'>Вкажіть дату початку та кількість днів</p>";
+}
+zEl("zModal").addEventListener("input", zUpdate);
+zEl("zModal").addEventListener("change", zUpdate);
+const Z_CODES = ["В","В","Д","НА","НА","НА","БЗ","ДО","Н","ВП","ДД"];
+function zToSchedule() {
+  const emp = state.employees[zEl("zEmp").value], from = zEl("zFrom").value, n = parseInt(zEl("zDays").value, 10);
+  if (!emp || !from || !(n > 0)) { alert("Вкажіть дату початку та кількість днів"); return; }
+  const d = new Date(from + "T12:00"); d.setDate(d.getDate() + n - 1);
+  const to = [d.getFullYear(), _p2(d.getMonth() + 1), _p2(d.getDate())].join("-");
+  if ((state.vacations || []).some(v => v.empId === emp.id && v.from <= to && v.to >= from)) { alert("У графіку вже є відпустка цього працівника на ці дати"); return; }
+  const code = Z_CODES[zEl("zType").value];
+  state.vacations.push({ empId: emp.id, code, from, to, note: "" });
+  applyVacationsToMonth(state.year, state.month);
+  saveState(); renderAll();
+  showToast(`Додано в графік відпусток з кодом «${code}»`);
+}
 function zPrint() {
-  const h = zHtml(); if (!h) return;
+  const h = zHtml(); if (!h) { alert("Вкажіть дату початку та кількість днів"); return; }
   try { localStorage.setItem("zToName", zEl("zToName").value); localStorage.setItem("zHead", zEl("zHead").value); } catch (e) {}
   const fr = document.createElement("iframe");
   fr.style.cssText = "position:fixed;width:0;height:0;border:0";
