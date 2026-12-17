@@ -474,7 +474,8 @@
     <button class="btn btn-glass" onclick="openSheetLink()" title="Відкрити Google Таблицю з табелями у новій вкладці">🔗 Відкрити таблицю</button>
     <button class="btn btn-glass" onclick="openEmpModal()">👥 Працівники</button>
     <button class="btn btn-glass" onclick="openVacModal()" title="Графік відпусток на рік: підставляється в табель автоматично">🏖️ Графік відпусток</button>
-    <button class="btn btn-glass" onclick="openBonusModal()" title="Обґрунтування та відсоток премії по працівниках підрозділу">💰 Преміювання</button>
+    <button class="btn btn-glass" onclick="openZayava()">📝 Заяви</button>
+<button class="btn btn-glass" onclick="openBonusModal()" title="Обґрунтування та відсоток премії по працівниках підрозділу">💰 Преміювання</button>
     <button class="btn btn-glass hr-only" onclick="openBonusHead()" title="Узгодження премій по всіх підрозділах (потрібен окремий PIN)">💼 Узгодження премій</button>
     <button class="btn btn-glass hr-only" onclick="openHrModal()" title="Стан усіх підрозділів за обраний місяць">📋 Кадрова панель</button>
     <button class="btn btn-glass" onclick="window.print()" title="Друк або збереження у PDF (А4, альбомна)">🖨️ Друк / PDF</button>
@@ -3676,6 +3677,110 @@ function copyAppsScriptCode() {
 loadState();
 renderAll();
 cloudPull();
+</script>
+<div class="modal-backdrop" id="zModal"><div class="modal" style="max-height:90vh;overflow:auto">
+<h3>📝 Заява на відпустку</h3>
+<style>#zModal label{display:block;margin:8px 0 2px;font-size:12px}#zModal input,#zModal select,#zModal textarea{width:100%;box-sizing:border-box}</style>
+<label>Працівник</label><select id="zEmp" onchange="zFill()"></select>
+<label>Вид відпустки</label><select id="zType" onchange="zBasis()"></select>
+<label>Кому (посада, у давальному відмінку)</label><input id="zTo" value="Голові Державної служби України у справах дітей">
+<label>Прізвище та ініціали адресата (давальний)</label><input id="zToName">
+<label>Ініціали та прізвище Голови (для погодження)</label><input id="zHead">
+<label>Посада і підрозділ заявника (родовий) — перевірте</label><textarea id="zPos" rows="3"></textarea>
+<label>ПІБ заявника (родовий) — перевірте</label><input id="zName">
+<label>Перший день відпустки</label><input type="date" id="zFrom">
+<label>Кількість календарних днів</label><input type="number" id="zDays" min="1" value="14">
+<label>Період роботи (лише для щорічної)</label><input id="zYear" placeholder="з 06.08.2026 по 05.08.2027">
+<label>Підстава</label><textarea id="zBase" rows="2"></textarea>
+<label>Додатки (за потреби)</label><input id="zAdd">
+<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
+</div></div>
+<script>
+const Z_GEN = {d01:"Департаменту розвитку сімейних форм виховання та усиновлення",d02:"Департаменту надання соціальної підтримки у сфері захисту прав дітей",d03:"Департаменту моніторингу та захисту прав дітей",d04:"Управління координації та методичного забезпечення з питань захисту прав дітей",d05:"Відділу запобігання дитячій бездоглядності та насильству стосовно дітей",d06:"Управління фінансового забезпечення, бухгалтерського обліку та звітності",d07:"Управління документообігу",d08:"Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва",d09:"Управління правового забезпечення",d10:"Відділу управління персоналом",d11:"Відділу з питань цифрового розвитку та інновацій, цифрових трансформацій і цифровізації",d12:"Відділу матеріально-технічного та господарського забезпечення",d13:"Сектору з кіберзахисту",d14:"Сектору внутрішнього аудиту",d15:"Сектору з питань публічних закупівель",d16:"Сектору з питань запобігання корупції",d17:"головного спеціаліста з мобілізаційної роботи",d18:"головного спеціаліста з режимно-секретної роботи",d19:"головного спеціаліста з охорони праці та цивільного захисту"};
+const Z_W = "відповідно до Закону України «Про відпустки»";
+const Z_T = [
+ ["щорічну основну оплачувану відпустку","",1],
+ ["частину щорічної основної оплачуваної відпустки","",1],
+ ["щорічну додаткову оплачувану відпустку","",1],
+ ["відпустку без збереження заробітної плати (за згодою сторін)","відповідно до статті 26 Закону України «Про відпустки»"],
+ ["відпустку без збереження заробітної плати на період воєнного стану","відповідно до частини третьої статті 12 Закону України «Про організацію трудових відносин в умовах воєнного стану»"],
+ ["відпустку без збереження заробітної плати (виїзд за кордон / статус ВПО, до 90 днів)","відповідно до частини четвертої статті 12 Закону України «Про організацію трудових відносин в умовах воєнного стану»"],
+ ["відпустку без збереження заробітної плати (в обов’язковому порядку)","відповідно до статті 25 Закону України «Про відпустки»"],
+ ["додаткову відпустку працівникам, які мають дітей","відповідно до статті 19 Закону України «Про відпустки»"],
+ ["додаткову відпустку у зв’язку з навчанням",Z_W],
+ ["відпустку у зв’язку з вагітністю та пологами","відповідно до статті 17 Закону України «Про відпустки»"],
+ ["відпустку для догляду за дитиною до досягнення нею трирічного віку","відповідно до статті 18 Закону України «Про відпустки»"]];
+const zEl = id => document.getElementById(id);
+function zGen(full) {
+  const p = full.trim().split(/\s+/); if (p.length !== 3) return full.trim();
+  let [s, n, o] = p;
+  if (/на$/.test(o)) {
+    s = /(ова|єва|ева|іна|їна|ина|ська|цька|зька|на)$/.test(s) ? s.slice(0,-1) + "ої" : s;
+    n = /ія$/.test(n) ? n.slice(0,-1)+"ї" : /я$/.test(n) ? n.slice(0,-1)+"і" : /[гкхжчш]а$/.test(n) ? n.slice(0,-1)+"і" : /а$/.test(n) ? n.slice(0,-1)+"и" : n;
+    o = o.slice(0,-1) + "и";
+  } else if (/(ич|іч)$/.test(o)) {
+    s = /ий$/.test(s) ? s.slice(0,-2)+"ого" : /ко$/.test(s) ? s.slice(0,-1)+"а" : /[йь]$/.test(s) ? s.slice(0,-1)+"я" : /[бвгджзклмнпрстфхцчшщ]$/i.test(s) ? s+"а" : s;
+    n = /(я)$/.test(n) ? n.slice(0,-1)+"і" : /[йь]$/.test(n) ? n.slice(0,-1)+"я" : /о$/.test(n) ? n.slice(0,-1)+"а" : /а$/.test(n) ? n.slice(0,-1)+"и" : n+"а";
+    o += "а";
+  }
+  return [s,n,o].join(" ");
+}
+function zPosGen(t) {
+  return t.replace(/головний/i,"головного").replace(/провідний/i,"провідного").replace(/спеціаліст(?!а)/i,"спеціаліста").replace(/начальник(?!а)/i,"начальника").replace(/заступник(?!а)/i,"заступника").replace(/завідувач(?!а)/i,"завідувача").replace(/директор(?!а)/i,"директора");
+}
+function zFill() {
+  const e = state.employees[zEl("zEmp").value] || {name:"",dept:""};
+  const i = e.name.indexOf(","), fio = i < 0 ? e.name : e.name.slice(0,i), pos = i < 0 ? "" : zPosGen(e.name.slice(i+1).trim());
+  const id = state.currentDept, main = Z_GEN[id];
+  let unit = main;
+  const sub = (e.dept || "").replace(/\s+/g," ").trim();
+  if (sub && sub !== getDept(id).name) unit = sub.replace(/^Відділ(?=\s)/,"відділу").replace(/^Сектор(?=\s)/,"сектору") + " " + main;
+  zEl("zName").value = zGen(fio);
+  zEl("zPos").value = ["d17","d18","d19"].includes(id) ? main : (pos + " " + unit).trim();
+}
+function zBasis() { zEl("zBase").value = Z_T[zEl("zType").value][1]; }
+function openZayava() {
+  zEl("zEmp").innerHTML = state.employees.map((e,i) => `<option value="${i}">${psEsc(e.name)}</option>`).join("");
+  zEl("zType").innerHTML = Z_T.map((t,i) => `<option value="${i}">${t[0]}</option>`).join("");
+  try { zEl("zToName").value = localStorage.getItem("zToName") || ""; } catch (e) {}
+  try { zEl("zHead").value = localStorage.getItem("zHead") || ""; } catch (e) {}
+  zFill(); zBasis(); zEl("zModal").classList.add("open");
+}
+function zWords(n) {
+  const u = ["","один","два","три","чотири","п’ять","шість","сім","вісім","дев’ять","десять","одинадцять","дванадцять","тринадцять","чотирнадцять","п’ятнадцять","шістнадцять","сімнадцять","вісімнадцять","дев’ятнадцять"];
+  const d = ["","","двадцять","тридцять","сорок","п’ятдесят","шістдесят","сімдесят","вісімдесят","дев’яносто"];
+  const h = ["","сто","двісті","триста","чотириста","п’ятсот","шістсот","сімсот","вісімсот","дев’ятсот"];
+  if (n > 999) return String(n);
+  const r = n % 100;
+  return [h[Math.floor(n / 100)], r < 20 ? u[r] : d[Math.floor(r / 10)] + " " + u[r % 10]].join(" ").trim();
+}
+function zHtml() {
+  const v = id => psEsc(zEl(id).value.trim()), t = Z_T[zEl("zType").value];
+  const a = new Date(zEl("zFrom").value + "T12:00"), n = parseInt(zEl("zDays").value,10);
+  if (isNaN(a) || !(n > 0)) { alert("Вкажіть дату початку та кількість днів"); return ""; }
+  const from = a.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*р\.?$/, " року");
+  const days = n%10===1 && n%100!==11 ? "календарний день" : [2,3,4].includes(n%10) && ![12,13,14].includes(n%100) ? "календарні дні" : "календарних днів";
+  const emp = state.employees[zEl("zEmp").value] || { name: "" };
+  const p = emp.name.split(",")[0].trim().split(/\s+/);
+  const short = p.length === 3 ? `${p[0]} ${p[1][0]}.${p[2][0]}.` : p.join(" ");
+  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}.s{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
+<div class="to">${v("zTo")}<br>${v("zToName") || "____________________"}<br>${v("zPos")}<br>${v("zName")}</div>
+<h3>ЗАЯВА</h3><p>Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}.</p>
+${v("zAdd") ? `<p>Додатки: ${v("zAdd")}.</p>` : ""}
+<div class="s"><span>«___» ________ 20__ р.</span><span>______________<br><small>(підпис)</small></span><span>${psEsc(short)}</span></div>
+<div class="r"><span>ПОГОДЖЕНО<br>Керівник структурного підрозділу</span><span>______________</span></div>
+<div class="r"><span>Відділ управління персоналом</span><span>______________</span></div>
+<div class="r"><span>ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</span><span>______________ ${v("zHead")}<br>«___» ________ 20__ р.</span></div>`;
+}
+function zPrint() {
+  const h = zHtml(); if (!h) return;
+  try { localStorage.setItem("zToName", zEl("zToName").value); localStorage.setItem("zHead", zEl("zHead").value); } catch (e) {}
+  const fr = document.createElement("iframe");
+  fr.style.cssText = "position:fixed;width:0;height:0;border:0";
+  fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); };
+  fr.srcdoc = h; document.body.appendChild(fr);
+  setTimeout(() => fr.remove(), 120000);
+}
 </script>
 </body>
 </html>
