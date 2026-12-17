@@ -3672,9 +3672,15 @@ cloudPull();
 <div class="zg"><div>
 <label>Працівник</label><select id="zEmp" onchange="zFill()"></select>
 <label>Вид відпустки</label><select id="zType" onchange="zBasis()"></select>
-<details><summary>Кому подається</summary><label>Посада (давальний відмінок)</label><input id="zTo" value="Голові Державної служби України у справах дітей">
-<label>Прізвище та ініціали адресата (давальний)</label><input id="zToName">
-<label>Ініціали та прізвище Голови (для погодження)</label><input id="zHead">
+<label for="zFormat">Формат документа</label>
+<select id="zFormat" aria-describedby="zFormatHint"><option value="paper">Паперова заява (з підписами)</option><option value="askod">Для АСКОД (без підписів)</option></select>
+<div id="zFormatHint" style="font-size:12px;color:var(--muted);margin-top:4px">Містить поля для підписів і погодження.</div>
+<details open><summary>Кому подається</summary>
+<label for="zRecipient">Адресат заяви</label>
+<select id="zRecipient"></select>
+<label for="zTo">Посада (давальний відмінок)</label><input id="zTo">
+<label for="zToName">Ім’я та прізвище адресата (давальний відмінок)</label><input id="zToName">
+<div id="zApprovalFields"><label for="zHead">Ініціали та прізвище Голови (для погодження)</label><input id="zHead"></div>
 </details>
 <details open><summary>Шапка заявника — перевірте відмінки</summary><label>Посада і підрозділ заявника (родовий) — перевірте</label><textarea id="zPos" rows="3"></textarea>
 <label>ПІБ заявника (родовий) — перевірте</label><input id="zName">
@@ -3688,7 +3694,7 @@ cloudPull();
 </div><iframe title="Попередній перегляд заяви" id="zView" ></iframe>
 </div>
 <details><summary>🗂 Збережені заяви</summary><div id="zLog"></div></details>
-<div class="zb"><button class="btn btn-outline" onclick="zWord()">⬇️ Word</button><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-outline" onclick="zToSchedule()">📅 У графік відпусток</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
+<div class="zb"><button class="btn btn-outline" id="zWordBtn" onclick="zWord()">⬇️ Word</button><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-outline" onclick="zToSchedule()">📅 У графік відпусток</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
 </div></div>
 <script>
 const Z_GEN = {d01:"Департаменту розвитку сімейних форм виховання та усиновлення",d02:"Департаменту надання соціальної підтримки у сфері захисту прав дітей",d03:"Департаменту моніторингу та захисту прав дітей",d04:"Управління координації та методичного забезпечення з питань захисту прав дітей",d05:"Відділу запобігання дитячій бездоглядності та насильству стосовно дітей",d06:"Управління фінансового забезпечення, бухгалтерського обліку та звітності",d07:"Управління документообігу",d08:"Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва",d09:"Управління правового забезпечення",d10:"Відділу управління персоналом",d11:"Відділу з питань цифрового розвитку та інновацій, цифрових трансформацій і цифровізації",d12:"Відділу матеріально-технічного та господарського забезпечення",d13:"Сектору з кіберзахисту",d14:"Сектору внутрішнього аудиту",d15:"Сектору з питань публічних закупівель",d16:"Сектору з питань запобігання корупції",d17:"головного спеціаліста з мобілізаційної роботи",d18:"головного спеціаліста з режимно-секретної роботи",d19:"головного спеціаліста з охорони праці та цивільного захисту"};
@@ -3706,6 +3712,39 @@ const Z_T = [
  ["відпустку у зв’язку з вагітністю та пологами","відповідно до статті 17 Закону України «Про відпустки»"],
  ["відпустку для догляду за дитиною до досягнення нею трирічного віку","відповідно до статті 18 Закону України «Про відпустки»"]];
 const zEl = id => document.getElementById(id);
+const Z_SERVICE = "Державної служби України у справах дітей";
+const Z_RECIPIENTS = new Map([
+  ["zozulia", ["Валентина Зозуля", "Голові " + Z_SERVICE, "Валентині Зозулі"]],
+  ["vereta", ["Любов Верета", "Заступниці Голови " + Z_SERVICE, "Любові Вереті"]],
+  ["kravchuk", ["Лілія Кравчук", "Заступниці Голови " + Z_SERVICE, "Лілії Кравчук"]],
+  ["patskan", ["Олександр Пацкан", "Заступникові Голови " + Z_SERVICE + " з питань цифрового розвитку, цифрових трансформацій і цифровізації", "Олександрові Пацкану"]]
+]);
+function zApplyRecipient() {
+  const preset = Z_RECIPIENTS.get(zEl("zRecipient").value);
+  for (const [i, id] of ["zTo", "zToName"].entries()) {
+    zEl(id).readOnly = !!preset;
+    if (preset) zEl(id).value = preset[i + 1];
+  }
+}
+function zRestoreRecipient(values = {}) {
+  const key = values.zRecipient;
+  if (Z_RECIPIENTS.has(key)) zEl("zRecipient").value = key;
+  else if (key === "other" || values.zToName) {
+    const exact = [...Z_RECIPIENTS].find(([, p]) => values.zTo === p[1] && values.zToName === p[2]);
+    zEl("zRecipient").value = exact ? exact[0] : "other";
+    zEl("zTo").value = values.zTo || "Голові " + Z_SERVICE;
+    zEl("zToName").value = values.zToName || "";
+  } else zEl("zRecipient").value = "zozulia";
+  zApplyRecipient();
+}
+function zAskod() { return zEl("zFormat").value === "askod"; }
+function zSaveFormPrefs() {
+  try {
+    localStorage.setItem("zFormPrefs", JSON.stringify(Object.fromEntries(
+      ["zFormat", "zRecipient", "zTo", "zToName", "zHead"].map(id => [id, zEl(id).value])
+    )));
+  } catch (e) {}
+}
 function zGen(full) {
   const p = full.trim().split(/\s+/); if (p.length !== 3) return full.trim();
   let [s, n, o] = p;
@@ -3746,8 +3785,16 @@ function zBasis() { zEl("zBase").value = Z_T[zEl("zType").value][1]; }
 function openZayava() {
   zEl("zEmp").innerHTML = state.employees.map((e,i) => `<option value="${i}">${psEsc(e.name)}</option>`).join("");
   zEl("zType").innerHTML = Z_T.map((t,i) => `<option value="${i}">${t[0]}</option>`).join("");
-  try { zEl("zToName").value = localStorage.getItem("zToName") || ""; } catch (e) {}
-  try { zEl("zHead").value = localStorage.getItem("zHead") || ""; } catch (e) {}
+  zEl("zRecipient").replaceChildren(...[...Z_RECIPIENTS].map(([key, p]) => new Option(p[0], key)), new Option("Інший адресат (ввести вручну)", "other"));
+  let prefs = {};
+  try {
+    prefs = JSON.parse(localStorage.getItem("zFormPrefs")) || {
+      zToName: localStorage.getItem("zToName") || "", zHead: localStorage.getItem("zHead") || ""
+    };
+  } catch (e) {}
+  zRestoreRecipient(prefs);
+  zEl("zFormat").value = prefs.zFormat === "askod" ? "askod" : "paper";
+  zEl("zHead").value = prefs.zHead || "";
   zEl("zHelp").checked = false; zFill(); zBasis(); zLogDraw(); zEl("zModal").classList.add("open"); zUpdate();
 }
 function zWords(n) {
@@ -3758,23 +3805,35 @@ function zWords(n) {
   const r = n % 100;
   return [h[Math.floor(n / 100)], r < 20 ? u[r] : d[Math.floor(r / 10)] + " " + u[r % 10]].join(" ").trim();
 }
-function zHtml() {
-  const v = id => psEsc(zEl(id).value.trim()), t = Z_T[zEl("zType").value];
+function zContent() {
+  const v = id => zEl(id).value.trim(), t = Z_T[zEl("zType").value];
+  if (!t) return null;
   const a = new Date(zEl("zFrom").value + "T12:00"), n = parseInt(zEl("zDays").value,10);
-  if (isNaN(a) || !(n > 0)) return "";
+  if (isNaN(a) || !(n > 0)) return null;
   const from = a.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" }).replace(/\s*р\.?$/, " року");
   const days = n%10===1 && n%100!==11 ? "календарний день" : [2,3,4].includes(n%10) && ![12,13,14].includes(n%100) ? "календарні дні" : "календарних днів";
   const emp = state.employees[zEl("zEmp").value] || { name: "" };
   const p = emp.name.split(",")[0].trim().split(/\s+/);
   const short = p.length === 3 ? `${p[0]} ${p[1][0]}.${p[2][0]}.` : p.join(" ");
-  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}@media screen{body{padding:0 12px}}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}table.s{margin-top:30px;border-collapse:collapse}table.s td{vertical-align:top;padding:0}.x{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
-<div class="to">${v("zTo")}<br>${v("zToName") || "____________________"}<br>${v("zPos")}<br>${v("zName")}</div>
-<h3>ЗАЯВА</h3><p>Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}${t[2] && zEl("zType").value < 2 && zEl("zHelp").checked ? " та виплатити грошову допомогу відповідно до статті 57 Закону України «Про державну службу»" : ""}.</p>
-${v("zAdd") ? `<p>Додатки: ${v("zAdd")}.</p>` : ""}
-<table width="100%" class="s"><tr><td width="33%">«___»&nbsp;______&nbsp;20__&nbsp;р.</td><td width="34%" align="center">______________<br><small>(підпис)</small></td><td width="33%" align="right">${psEsc(short)}</td></tr></table>
+  return {
+    to: [v("zTo"), v("zToName"), v("zPos"), v("zName")],
+    body: `Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}${t[2] && zEl("zType").value < 2 && zEl("zHelp").checked ? " та виплатити грошову допомогу відповідно до статті 57 Закону України «Про державну службу»" : ""}.`,
+    attachments: v("zAdd") ? "Додатки: " + v("zAdd") + "." : "",
+    short, head: v("zHead")
+  };
+}
+function zHtml() {
+  const c = zContent();
+  if (!c) return "";
+  const lines = c.to.map((line, i) => i === 1 && !line && !zAskod() ? "____________________" : line);
+  return `<!DOCTYPE html><html lang="uk"><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}@media screen{body{padding:0 12px}}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}table.s{margin-top:30px;border-collapse:collapse}table.s td{vertical-align:top;padding:0}.x{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
+<div class="to">${lines.filter(Boolean).map(line => psEsc(line).replace(/\r?\n/g, "<br>")).join("<br>")}</div>
+<h3>ЗАЯВА</h3><p>${psEsc(c.body)}</p>
+${c.attachments ? `<p>${psEsc(c.attachments)}</p>` : ""}
+${zAskod() ? "" : `<table width="100%" class="s"><tr><td width="33%">«___»&nbsp;______&nbsp;20__&nbsp;р.</td><td width="34%" align="center">______________<br><small>(підпис)</small></td><td width="33%" align="right">${psEsc(c.short)}</td></tr></table>
 <table width="100%" class="s"><tr><td width="60%">ПОГОДЖЕНО<br>Керівник структурного підрозділу</td><td align="right">______________</td></tr></table>
 <table width="100%" class="s"><tr><td width="60%">Відділ управління персоналом</td><td align="right">______________</td></tr></table>
-<table width="100%" class="s"><tr><td width="50%">ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</td><td align="right">______________ ${v("zHead")}<br>«___»&nbsp;______&nbsp;20__&nbsp;р.</td></tr></table>`;
+<table width="100%" class="s"><tr><td width="50%">ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</td><td align="right">______________ ${psEsc(c.head)}<br>«___»&nbsp;______&nbsp;20__&nbsp;р.</td></tr></table>`}</html>`;
 }
 // Робочий рік, на який припадає перший день відпустки
 function zPeriod() {
@@ -3788,6 +3847,11 @@ function zPeriod() {
 }
 function zUpdate(ev) {
   const id = ev && ev.target.id, emp = state.employees[zEl("zEmp").value];
+  if (id === "zRecipient") zApplyRecipient();
+  if (["zFormat", "zRecipient", "zTo", "zToName", "zHead"].includes(id)) zSaveFormPrefs();
+  zEl("zApprovalFields").hidden = zAskod();
+  zEl("zWordBtn").textContent = zAskod() ? "⬇️ Word для АСКОД (.docx)" : "⬇️ Word";
+  zEl("zFormatHint").textContent = zAskod() ? "У файлі лише шапка, заголовок і текст заяви. Без полів для підписів і погодження." : "Містить поля для підписів і погодження.";
   const key = "zHire_" + state.currentDept + "_" + (emp && emp.id);
   try {
     if (id === "zHire") localStorage.setItem(key, zEl("zHire").value);
@@ -3818,7 +3882,7 @@ function zToSchedule() {
 }
 function zPrint() {
   const h = zHtml(); if (!h) { alert("Вкажіть дату початку та кількість днів"); return; }
-  try { localStorage.setItem("zToName", zEl("zToName").value); localStorage.setItem("zHead", zEl("zHead").value); } catch (e) {}
+  zSaveFormPrefs();
   zRemember();
   const fr = document.createElement("iframe");
   fr.style.cssText = "position:fixed;width:0;height:0;border:0";
@@ -3882,6 +3946,8 @@ function zRemember() {
   const emp = state.employees[zEl("zEmp").value]; if (!emp) return;
   const v = Object.fromEntries(zIds.map(i => [i, zEl(i).value]));
   v.help = zEl("zHelp").checked;
+  v.zFormat = zEl("zFormat").value;
+  v.zRecipient = zEl("zRecipient").value;
   zWrite([{ emp: emp.id, name: emp.name.split(",")[0], v }, ...zRead().filter(x => !(x.emp === emp.id && x.v.zFrom === v.zFrom && x.v.zType === v.zType))]);
 }
 function zLogDraw() {
@@ -3904,15 +3970,70 @@ function zOpenSaved(i) {
   if (n < 0) { alert("Цього працівника вже немає у списку"); return; }
   zEl("zEmp").value = n; zUpdate({ target: zEl("zEmp") });
   zIds.forEach(id => zEl(id).value = x.v[id] || "");
+  zRestoreRecipient({ ...x.v, zRecipient: x.v.zRecipient || "other" });
+  zEl("zFormat").value = x.v.zFormat === "askod" ? "askod" : "paper";
   zEl("zHelp").checked = !!x.v.help;
   zUpdate({ target: zEl("zYear") });
 }
+// Minimal uncompressed ZIP package for a native Word document. No CDNs or uploads.
+function zZip(parts) {
+  const enc = new TextEncoder(), chunks = [], entries = [];
+  const bytes = size => new Uint8Array(size);
+  const view = arr => new DataView(arr.buffer);
+  const checksum = data => {
+    let crc = -1;
+    for (const ch of data) {
+      crc ^= ch;
+      for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+    }
+    return (crc ^ -1) >>> 0;
+  };
+  let offset = 0, centralSize = 0;
+  for (const [path, value] of Object.entries(parts)) {
+    const name = enc.encode(path), data = enc.encode(value), crc = checksum(data);
+    const local = bytes(30), l = view(local), central = bytes(46), c = view(central);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true);
+    l.setUint16(12, 33, true); // 1980-01-01
+    l.setUint32(14, crc, true); l.setUint32(18, data.length, true);
+    l.setUint32(22, data.length, true); l.setUint16(26, name.length, true);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true);
+    c.setUint16(14, 33, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true);
+    c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, offset, true);
+    chunks.push(local, name, data); entries.push(central, name);
+    offset += local.length + name.length + data.length; centralSize += central.length + name.length;
+  }
+  const end = bytes(22), e = view(end), count = entries.length / 2;
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, count, true); e.setUint16(10, count, true);
+  e.setUint32(12, centralSize, true); e.setUint32(16, offset, true);
+  return [...chunks, ...entries, end];
+}
+function zDocx(c) {
+  const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const esc = val => psEsc(val).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
+  const para = (line, properties, bold = false) => `<w:p><w:pPr>${properties}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>${bold ? '<w:b/>' : ''}<w:sz w:val="28"/></w:rPr><w:t xml:space="preserve">${esc(line)}</w:t></w:r></w:p>`;
+  const spacing = '<w:spacing w:after="0" w:line="360" w:lineRule="auto"/>';
+  const to = c.to.flatMap(line => line.split(/\r?\n/)).filter(Boolean)
+    .map(line => para(line, spacing + '<w:ind w:left="4535"/>')).join("");
+  const heading = para("ЗАЯВА", '<w:spacing w:before="400" w:after="240"/><w:jc w:val="center"/>', true);
+  const body = [c.body, c.attachments].filter(Boolean).flatMap(line => line.split(/\r?\n/))
+    .map(line => para(line, spacing + '<w:ind w:firstLine="709"/><w:jc w:val="both"/>')).join("");
+  const parts = {
+    "[Content_Types].xml": xml + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+    "_rels/.rels": xml + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+    "word/document.xml": xml + `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${to}${heading}${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="850" w:bottom="1134" w:left="1701" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`
+  };
+  return new Blob(zZip(parts), {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
 function zWord() {
-  const h = zHtml(); if (!h) { alert("Вкажіть дату початку та кількість днів"); return; }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob(["\ufeff" + h.replace(".to{margin-left:50%}", ".to{margin-left:8cm}")], { type: "application/msword" }));
-  a.download = `Заява_${zEl("zName").value.trim().split(" ")[0]}_${zEl("zFrom").value}.doc`;
-  a.click(); zRemember();
+  const c = zContent(); if (!c) { alert("Вкажіть дату початку та кількість днів"); return; }
+  const a = document.createElement("a"), askod = zAskod();
+  const blob = askod ? zDocx(c) : new Blob(["\ufeff" + zHtml().replace(".to{margin-left:50%}", ".to{margin-left:8cm}")], { type: "application/msword" });
+  const url = URL.createObjectURL(blob);
+  a.href = url;
+  a.download = `Заява${askod ? "_АСКОД" : ""}_${zEl("zName").value.trim().split(/\s+/)[0]}_${zEl("zFrom").value}.${askod ? "docx" : "doc"}`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  zSaveFormPrefs(); zRemember();
 }
 [7, 14, 24, 30].forEach(n => {
   const b = document.createElement("button");
