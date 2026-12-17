@@ -989,6 +989,7 @@ function loadState() {
   if (!state.sheetsViewUrl) state.sheetsViewUrl = DEFAULT_SHEET_VIEW_URL;
   if (!state.sheetsWebAppUrl) state.sheetsWebAppUrl = DEFAULT_WEBAPP_URL;
   if (!DEPARTMENTS.some(d => d.id === state.currentDept)) state.currentDept = DEFAULT_DEPT_ID;
+  state.year = new Date().getFullYear(); state.month = new Date().getMonth(); state.fillDate = new Date().toLocaleDateString("sv-SE");
   activateDept(state.currentDept);
   renderDeptOptions();
 
@@ -2093,11 +2094,9 @@ async function cloudSave(force) {
 }
 
 function resolveConflict(id) {
-  const useServer = confirm(
-    "На сервері є новіша версія табеля цього підрозділу (зміни з іншого комп'ютера).\n\n" +
-    "OK — завантажити версію з сервера (ваші незбережені зміни буде втрачено).\n" +
-    "Скасувати — перезаписати сервер вашою версією.");
-  if (useServer) cloudPull(true); else cloudSave(true);
+  if (confirm("На сервері є новіша версія табеля.\n\nOK — завантажити її (ваші незбережені зміни буде втрачено).\nСкасувати — інші варіанти.")) cloudPull(true);
+  else if (confirm("Перезаписати сервер ВАШОЮ версією? Чужі зміни буде втрачено.\n\nСкасувати — нічого не міняти.")) cloudSave(true);
+  else { cloudReady[id] = false; setCloudStatus("err", "⚠️ Конфлікт версій: зміни лише на цьому комп’ютері"); }
 }
 
 function applyServerData(id, r) {
@@ -2147,23 +2146,11 @@ async function cloudPull(forceServer) {
     else { setCloudStatus("ok", "☁️ Синхронізовано з сервером"); }
     return;
   }
-  let useServer = true;
-  if (!forceServer && localDirty) {
-    useServer = confirm(
-      "На сервері є дані цього підрозділу, що відрізняються від ваших локальних.\n\n" +
-      "OK — завантажити з сервера (локальні зміни буде втрачено).\n" +
-      "Скасувати — залишити свої дані й перезаписати сервер.");
-  }
-  if (useServer) {
-    applyServerData(id, r);
-    cloudReady[id] = true;
-    setCloudStatus("ok", "☁️ Завантажено з сервера о " + timeNow());
-    showToast("☁️ Завантажено актуальний табель підрозділу з сервера");
-  } else {
-    cloudReady[id] = true;
-    m.rev = r.updatedAt;
-    await cloudSave(true);
-  }
+  if (!forceServer && localDirty) { resolveConflict(id); return; }
+  applyServerData(id, r);
+  cloudReady[id] = true;
+  setCloudStatus("ok", "☁️ Завантажено з сервера о " + timeNow());
+  showToast("☁️ Завантажено актуальний табель підрозділу з сервера");
 }
 
 // Список зауважень перед надсиланням у таблицю
@@ -2238,21 +2225,8 @@ async function pushToGoogleSheets() {
   } catch (err) {
     console.warn(err);
     if (err && err.pinCancelled) { setCloudStatus("err", "🔒 Потрібен PIN-код"); showToast("Табель не надіслано: PIN-код не введено"); return; }
-    // Запасний варіант: відправка без підтвердження (якщо браузер не дає прочитати відповідь)
-    try {
-      await fetch(webAppUrl, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(Object.assign({ action: "sync", deptId: dept.id, pin: getPin(dept.id) }, payload))
-      });
-      setCloudStatus("off", "☁️ Надіслано без підтвердження");
-      showToast(`📨 Надіслано (без підтвердження сервера): «${monthNameCap} ${state.year}»`);
-    } catch (err2) {
-      console.error(err2);
-      setCloudStatus("err", "⚠️ Сервер недоступний");
-      alert("Помилка синхронізації з Google Таблицею: " + err2.message);
-    }
+    setCloudStatus("err", "⚠️ Табель не підтверджено сервером");
+    alert("Сервер не підтвердив отримання табеля. Перевірте з’єднання, відкрийте таблицю й за потреби надішліть ще раз.");
   }
 }
 
@@ -3706,13 +3680,15 @@ cloudPull();
 <label>ПІБ заявника (родовий) — перевірте</label><input id="zName">
 </details>
 <div class="z2"><div><label>Перший день відпустки</label><input type="date" id="zFrom"></div><div><label>Днів</label><input type="number" id="zDays" min="1" value="14"></div></div>
-<div id="zAnnual"><label>Дата прийняття на роботу (вкажіть один раз)</label><input type="date" id="zHire"><label>Період роботи</label><input id="zYear" placeholder="з 06.08.2026 по 05.08.2027"></div>
+<div id="zQuick" style="display:flex;gap:6px;margin-top:6px"></div>
+<div id="zAnnual"><label>Дата прийняття на роботу (вкажіть один раз)</label><input type="date" id="zHire"><label>Період роботи</label><input id="zYear" placeholder="з 06.08.2026 по 05.08.2027"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="zHelp" style="width:auto">Просити грошову допомогу (раз на рік)</label></div>
 <div id="zHint" style="font-size:12px;margin-top:6px"></div>
 <label>Підстава</label><textarea id="zBase" rows="2"></textarea>
 <label>Додатки (за потреби)</label><input id="zAdd">
 </div><iframe title="Попередній перегляд заяви" id="zView" ></iframe>
 </div>
-<div class="zb"><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-outline" onclick="zToSchedule()">📅 У графік відпусток</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
+<details><summary>🗂 Збережені заяви</summary><div id="zLog"></div></details>
+<div class="zb"><button class="btn btn-outline" onclick="zWord()">⬇️ Word</button><button class="btn btn-outline" onclick="document.getElementById('zModal').classList.remove('open')">Закрити</button><button class="btn btn-outline" onclick="zToSchedule()">📅 У графік відпусток</button><button class="btn btn-primary" onclick="zPrint()">🖨️ Друкувати</button></div>
 </div></div>
 <script>
 const Z_GEN = {d01:"Департаменту розвитку сімейних форм виховання та усиновлення",d02:"Департаменту надання соціальної підтримки у сфері захисту прав дітей",d03:"Департаменту моніторингу та захисту прав дітей",d04:"Управління координації та методичного забезпечення з питань захисту прав дітей",d05:"Відділу запобігання дитячій бездоглядності та насильству стосовно дітей",d06:"Управління фінансового забезпечення, бухгалтерського обліку та звітності",d07:"Управління документообігу",d08:"Управління стратегічного розвитку, аналізу робочих процесів та міжнародного співробітництва",d09:"Управління правового забезпечення",d10:"Відділу управління персоналом",d11:"Відділу з питань цифрового розвитку та інновацій, цифрових трансформацій і цифровізації",d12:"Відділу матеріально-технічного та господарського забезпечення",d13:"Сектору з кіберзахисту",d14:"Сектору внутрішнього аудиту",d15:"Сектору з питань публічних закупівель",d16:"Сектору з питань запобігання корупції",d17:"головного спеціаліста з мобілізаційної роботи",d18:"головного спеціаліста з режимно-секретної роботи",d19:"головного спеціаліста з охорони праці та цивільного захисту"};
@@ -3772,7 +3748,7 @@ function openZayava() {
   zEl("zType").innerHTML = Z_T.map((t,i) => `<option value="${i}">${t[0]}</option>`).join("");
   try { zEl("zToName").value = localStorage.getItem("zToName") || ""; } catch (e) {}
   try { zEl("zHead").value = localStorage.getItem("zHead") || ""; } catch (e) {}
-  zFill(); zBasis(); zEl("zModal").classList.add("open"); zUpdate();
+  zEl("zHelp").checked = false; zFill(); zBasis(); zLogDraw(); zEl("zModal").classList.add("open"); zUpdate();
 }
 function zWords(n) {
   const u = ["","один","два","три","чотири","п’ять","шість","сім","вісім","дев’ять","десять","одинадцять","дванадцять","тринадцять","чотирнадцять","п’ятнадцять","шістнадцять","сімнадцять","вісімнадцять","дев’ятнадцять"];
@@ -3791,14 +3767,14 @@ function zHtml() {
   const emp = state.employees[zEl("zEmp").value] || { name: "" };
   const p = emp.name.split(",")[0].trim().split(/\s+/);
   const short = p.length === 3 ? `${p[0]} ${p[1][0]}.${p[2][0]}.` : p.join(" ");
-  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}@media screen{body{padding:0 12px}}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}.s{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
+  return `<!DOCTYPE html><meta charset="utf-8"><style>@page{size:A4;margin:20mm 15mm 20mm 30mm}@media screen{body{padding:0 12px}}body{font:14pt/1.5 "Times New Roman",serif}.to{margin-left:50%}p{text-indent:1.25cm;text-align:justify}h3{text-align:center}table.s{margin-top:30px;border-collapse:collapse}table.s td{vertical-align:top;padding:0}.x{display:grid;grid-template-columns:1fr 1fr 1fr;margin-top:30px}.s span:nth-child(2){text-align:center}.s span:nth-child(3){text-align:right}.r{display:flex;justify-content:space-between;margin-top:30px}</style>
 <div class="to">${v("zTo")}<br>${v("zToName") || "____________________"}<br>${v("zPos")}<br>${v("zName")}</div>
-<h3>ЗАЯВА</h3><p>Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}.</p>
+<h3>ЗАЯВА</h3><p>Прошу надати мені з ${from} ${t[0].replace(/ \(.*\)/,"")} тривалістю ${n} (${zWords(n)}) ${days}${t[2] && v("zYear") ? " за період роботи " + v("zYear") : ""}${v("zBase") ? " " + v("zBase") : ""}${t[2] && zEl("zType").value < 2 && zEl("zHelp").checked ? " та виплатити грошову допомогу відповідно до статті 57 Закону України «Про державну службу»" : ""}.</p>
 ${v("zAdd") ? `<p>Додатки: ${v("zAdd")}.</p>` : ""}
-<div class="s"><span>«___»&nbsp;______&nbsp;20__&nbsp;р.</span><span>______________<br><small>(підпис)</small></span><span>${psEsc(short)}</span></div>
-<div class="r"><span>ПОГОДЖЕНО<br>Керівник структурного підрозділу</span><span>______________</span></div>
-<div class="r"><span>Відділ управління персоналом</span><span>______________</span></div>
-<div class="r"><span>ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</span><span>______________ ${v("zHead")}<br>«___» ________ 20__ р.</span></div>`;
+<table width="100%" class="s"><tr><td width="33%">«___»&nbsp;______&nbsp;20__&nbsp;р.</td><td width="34%" align="center">______________<br><small>(підпис)</small></td><td width="33%" align="right">${psEsc(short)}</td></tr></table>
+<table width="100%" class="s"><tr><td width="60%">ПОГОДЖЕНО<br>Керівник структурного підрозділу</td><td align="right">______________</td></tr></table>
+<table width="100%" class="s"><tr><td width="60%">Відділ управління персоналом</td><td align="right">______________</td></tr></table>
+<table width="100%" class="s"><tr><td width="50%">ПОГОДЖЕНО<br>Голова Державної служби України<br>у справах дітей</td><td align="right">______________ ${v("zHead")}<br>«___»&nbsp;______&nbsp;20__&nbsp;р.</td></tr></table>`;
 }
 // Робочий рік, на який припадає перший день відпустки
 function zPeriod() {
@@ -3822,7 +3798,7 @@ function zUpdate(ev) {
   const a = new Date(zEl("zFrom").value + "T12:00"), n = parseInt(zEl("zDays").value, 10);
   let hint = "";
   if (!isNaN(a) && n > 0) { a.setDate(a.getDate() + n - 1); hint = "Останній день відпустки: " + a.toLocaleDateString("uk-UA"); }
-  zEl("zHint").textContent = hint;
+  zEl("zHint").textContent = hint && hint + zBalance() + zOverlap();
   zEl("zView").srcdoc = zHtml() || "<p style='font-family:sans-serif;color:#777'>Вкажіть дату початку та кількість днів</p>";
 }
 zEl("zModal").addEventListener("input", zUpdate);
@@ -3843,11 +3819,116 @@ function zToSchedule() {
 function zPrint() {
   const h = zHtml(); if (!h) { alert("Вкажіть дату початку та кількість днів"); return; }
   try { localStorage.setItem("zToName", zEl("zToName").value); localStorage.setItem("zHead", zEl("zHead").value); } catch (e) {}
+  zRemember();
   const fr = document.createElement("iframe");
   fr.style.cssText = "position:fixed;width:0;height:0;border:0";
   fr.onload = () => { fr.contentWindow.focus(); fr.contentWindow.print(); };
   fr.srcdoc = h; document.body.appendChild(fr);
   setTimeout(() => fr.remove(), 120000);
+}
+</script>
+<style>
+.header-actions details{position:relative}.header-actions summary{list-style:none;cursor:pointer}
+.header-actions summary::-webkit-details-marker{display:none}
+.mn{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--navy);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:250px;box-shadow:0 10px 30px #0006}
+.mn .btn{justify-content:flex-start;width:100%}
+#empSearch{box-sizing:border-box;width:min(360px,100%);padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:0 0 10px}
+body *{min-width:0}
+.table-scroll{overflow-x:auto}.col-name{min-width:245px}
+@media(max-width:700px){
+ header{padding:12px}.header-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .header-actions details{position:static}.header-actions .btn{width:100%;justify-content:center;white-space:normal;box-sizing:border-box}
+ .mn{left:12px;right:12px;top:auto}
+ .toolbar{padding:12px}.controls-group,.field{width:100%}.field select,.field input{width:100%!important;min-width:0!important;box-sizing:border-box}
+ .col-name{min-width:130px;max-width:140px;font-size:11px}
+}
+@media print{#empSearch{display:none}}
+</style>
+<script>
+(function () {
+  const box = document.querySelector(".header-actions");
+  const btn = k => [...box.querySelectorAll("button")].find(b => b.getAttribute("onclick").startsWith(k));
+  const menu = (title, keys, cls) => {
+    const items = keys.map(btn).filter(Boolean), d = document.createElement("details");
+    d.innerHTML = `<summary class="btn btn-glass">${title} ▾</summary><div class="mn"></div>`;
+    if (cls) d.className = cls;
+    d.lastChild.append(...items); box.append(d);
+  };
+  menu("👥 Кадри", ["openEmpModal", "openVacModal", "openBonusModal"]);
+  menu("📤 Друк і файли", ["window.print", "downloadPdf", "exportToExcel", "openSheetLink"]);
+  menu("🔐 Керівництво", ["openHrModal", "openBonusHead"], "hr-only");
+  document.addEventListener("click", e => box.querySelectorAll("details[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".mn button")) d.open = false; }));
+  const card = document.querySelector(".table-card"), q = document.createElement("input");
+  q.id = "empSearch"; q.type = "search"; q.placeholder = "🔍 Пошук працівника";
+  card.before(q);
+  const body = document.getElementById("tabelBody");
+  const filter = () => {
+    const t = q.value.trim().toLowerCase();
+    body.querySelectorAll("tr").forEach(r => {
+      const c = r.querySelector(".col-name");
+      r.style.display = !t || (c && c.textContent.toLowerCase().includes(t)) ? "" : "none";
+    });
+  };
+  q.addEventListener("input", filter);
+  new MutationObserver(filter).observe(body, { childList: true });
+})();
+</script>
+<script>
+const zIds = ["zType","zTo","zToName","zHead","zPos","zName","zFrom","zDays","zYear","zBase","zAdd"];
+const zKey = () => "zLog_" + state.currentDept;
+function zRead() { try { return JSON.parse(localStorage.getItem(zKey())) || []; } catch (e) { return []; } }
+function zWrite(list) { try { localStorage.setItem(zKey(), JSON.stringify(list.slice(0, 50))); } catch (e) {} zLogDraw(); }
+function zRemember() {
+  const emp = state.employees[zEl("zEmp").value]; if (!emp) return;
+  const v = Object.fromEntries(zIds.map(i => [i, zEl(i).value]));
+  v.help = zEl("zHelp").checked;
+  zWrite([{ emp: emp.id, name: emp.name.split(",")[0], v }, ...zRead().filter(x => !(x.emp === emp.id && x.v.zFrom === v.zFrom && x.v.zType === v.zType))]);
+}
+function zLogDraw() {
+  const list = zRead();
+  zEl("zLog").innerHTML = list.length ? list.map((x, i) => `<div style="display:flex;gap:6px;margin-top:6px"><button class="btn btn-outline btn-sm" style="flex:1" onclick="zOpenSaved(${i})">${psEsc(cleanData(x.name))} · ${psEsc(x.v.zFrom)} · ${psEsc(x.v.zDays)} дн.</button><button class="btn btn-outline btn-sm" title="Видалити" onclick="zDrop(${i})">✕</button></div>`).join("") : "<p style='font-size:12px'>Тут з’являться заяви після друку або завантаження.</p>";
+}
+// хто з колег уже має відпустку на ці дати
+function zOverlap() {
+  const emp = state.employees[zEl("zEmp").value], from = zEl("zFrom").value;
+  const d = new Date(from + "T12:00"); d.setDate(d.getDate() + parseInt(zEl("zDays").value, 10) - 1);
+  if (!emp || isNaN(d)) return "";
+  const to = d.toLocaleDateString("sv-SE");
+  const names = (state.vacations || []).filter(v => v.empId !== emp.id && v.from <= to && v.to >= from)
+    .map(v => (state.employees.find(e => e.id === v.empId) || { name: "" }).name.split(",")[0]).filter(Boolean);
+  return names.length ? " · ⚠️ у ці дати вже відпустка: " + [...new Set(names)].join(", ") : "";
+}
+function zDrop(i) { const l = zRead(); l.splice(i, 1); zWrite(l); }
+function zOpenSaved(i) {
+  const x = zRead()[i], n = state.employees.findIndex(e => e.id === x.emp);
+  if (n < 0) { alert("Цього працівника вже немає у списку"); return; }
+  zEl("zEmp").value = n; zUpdate({ target: zEl("zEmp") });
+  zIds.forEach(id => zEl(id).value = x.v[id] || "");
+  zEl("zHelp").checked = !!x.v.help;
+  zUpdate({ target: zEl("zYear") });
+}
+function zWord() {
+  const h = zHtml(); if (!h) { alert("Вкажіть дату початку та кількість днів"); return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["\ufeff" + h.replace(".to{margin-left:50%}", ".to{margin-left:8cm}")], { type: "application/msword" }));
+  a.download = `Заява_${zEl("zName").value.trim().split(" ")[0]}_${zEl("zFrom").value}.doc`;
+  a.click(); zRemember();
+}
+[7, 14, 24, 30].forEach(n => {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "btn btn-outline btn-sm"; b.textContent = n + " дн.";
+  b.onclick = () => { zEl("zDays").value = n; zUpdate({ target: zEl("zDays") }); };
+  zEl("zQuick").append(b);
+});
+// залишок щорічної основної відпустки за робочий рік (30 днів для держслужбовців)
+function zBalance() {
+  const emp = state.employees[zEl("zEmp").value], m = zEl("zYear").value.match(/(\d\d)\.(\d\d)\.(\d{4}).*?(\d\d)\.(\d\d)\.(\d{4})/);
+  if (!emp || !m || zEl("zType").value > 1) return "";
+  const lo = `${m[3]}-${m[2]}-${m[1]}`, hi = `${m[6]}-${m[5]}-${m[4]}`;
+  const used = (state.vacations || []).filter(v => v.empId === emp.id && v.code === "В" && v.from >= lo && v.from <= hi && v.from !== zEl("zFrom").value)
+    .reduce((t, v) => t + Math.round((new Date(v.to) - new Date(v.from)) / 864e5) + 1, 0);
+  const left = 30 - used - (parseInt(zEl("zDays").value, 10) || 0);
+  return ` · у графіку за цей період ще ${used} дн., після цієї заяви залишиться ${left} з 30` + (left < 0 ? " ⚠️ перевищення" : "");
 }
 </script>
 </body>
