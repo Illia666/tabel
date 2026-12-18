@@ -1,0 +1,15 @@
+.header-actions details{position:relative}.header-actions summary{list-style:none;cursor:pointer}
+.header-actions summary::-webkit-details-marker{display:none}
+.mn{position:absolute;right:0;top:calc(100% + 6px);z-index:60;background:var(--navy);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;min-width:250px;box-shadow:0 10px 30px #0006}
+.mn .btn{justify-content:flex-start;width:100%}
+#empSearch{box-sizing:border-box;width:min(360px,100%);padding:9px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit;margin:0 0 10px}
+body *{min-width:0}
+.table-scroll{overflow-x:auto}.col-name{min-width:245px}
+@media(max-width:700px){
+ header{padding:12px}.header-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .header-actions details{position:static}.header-actions .btn{width:100%;justify-content:center;white-space:normal;box-sizing:border-box}
+ .mn{left:12px;right:12px;top:auto}
+ .toolbar{padding:12px}.controls-group,.field{width:100%}.field select,.field input{width:100%!important;min-width:0!important;box-sizing:border-box}
+ .col-name{min-width:130px;max-width:140px;font-size:11px}
+}
+@media print{#empSearch{display:none}}
