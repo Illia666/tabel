@@ -443,8 +443,12 @@ async function openBonusModal() {
     document.getElementById("bonusBody").innerHTML = `<p style="color:#b91c1c">Не вдалося завантажити: ${psEsc(e.message)}. Перевірте, що розгорнуто нову версію Apps Script.</p>`;
   }
 }
+function bonusWho(name) {
+  const i = name.indexOf(",");
+  return i < 0 ? `<b>${psEsc(name)}</b>` : `<b>${psEsc(name.slice(0, i))}</b><small>${psEsc(name.slice(i + 1).trim())}</small>`;
+}
 function renderBonus() {
-  let h = '<table class="hr-tbl"><tr><th>№</th><th>Працівник</th><th style="width:90px">Премія, %</th><th>Обґрунтування</th><th style="width:190px">Статус</th></tr>';
+  let h = '<table class="hr-tbl bn-tbl"><tr><th>№</th><th>Працівник</th><th style="width:90px">Премія, %</th><th>Обґрунтування</th><th style="width:190px">Статус</th></tr>';
   state.employees.forEach((e, i) => {
     const sv = _bonusSrv[e.id];
     const lock = sv && sv.status === "узгоджено";
@@ -453,10 +457,10 @@ function renderBonus() {
     let st = "—";
     if (sv) {
       const ap = sv.approved === "" || sv.approved == null ? "" : sv.approved;
-      st = lock ? `✅ Узгоджено: <b>${ap}%</b>` + (Number(ap) !== Number(sv.percent) ? ` (запропоновано ${sv.percent}%)` : "") + (sv.comment ? `<br><small>${psEsc(sv.comment)}</small>` : "")
-                : "🕓 На розгляді" + (ap !== "" ? ` (голова: ${ap}%)` : "") + (sv.comment ? `<br><small>${psEsc(sv.comment)}</small>` : "");
+      st = `<span class="bn-pill ${lock ? "ok" : "wait"}">` + (lock ? `✅ Узгоджено: <b>${ap}%</b>` + (Number(ap) !== Number(sv.percent) ? ` (запропоновано ${sv.percent}%)` : "")
+                : "🕓 На розгляді" + (ap !== "" ? ` (голова: ${ap}%)` : "")) + "</span>" + (sv.comment ? `<small>${psEsc(sv.comment)}</small>` : "");
     }
-    h += `<tr><td>${psEsc(e.num)}</td><td>${psEsc(e.name)}</td>` +
+    h += `<tr><td>${psEsc(e.num)}</td><td>${bonusWho(e.name)}</td>` +
       `<td><input type="number" min="0" max="100" step="0.5" id="bp_${i}" value="${_attr(val)}" ${lock ? "disabled" : ""} style="width:76px"></td>` +
       `<td><textarea id="br_${i}" rows="2" maxlength="2000" ${lock ? "disabled" : ""} style="width:100%;resize:vertical">${psEsc(sv ? sv.reason : (dr ? dr.r : ""))}</textarea></td><td>${st}</td></tr>`;
   });
@@ -525,23 +529,24 @@ function renderBonusHead() {
   const body = document.getElementById("bonusHeadBody");
   const done = _headRows.filter(r => r.status === "узгоджено").length;
   const chg = _headRows.filter(r => r.approved !== "" && r.approved != null && Number(r.approved) !== Number(r.percent)).length;
-  let h = `<p style="margin:0 0 8px"><b>Пропозицій: ${_headRows.length}</b>, узгоджено: ${done}, змінено головою: ${chg}.</p>`;
-  h += '<table class="hr-tbl"><tr><th>Працівник</th><th>Запропоновано, %</th><th>Обґрунтування</th><th style="width:90px">Узгоджено, %</th><th>Коментар голови</th><th>Узгод.</th></tr>';
+  let h = `<div class="bn-stats"><span><b>${_headRows.length}</b>Пропозицій</span><span><b>${done}</b>Узгоджено</span><span><b>${chg}</b>Змінено головою</span></div>`;
+  const empty = [];
+  h += '<table class="hr-tbl bn-tbl bn-head"><tr><th>Працівник</th><th>Запропоновано, %</th><th>Обґрунтування</th><th style="width:90px">Узгоджено, %</th><th>Коментар голови</th><th>Узгод.</th></tr>';
   DEPARTMENTS.forEach(d => {
     const rs = _headRows.map((r, i) => [r, i]).filter(x => x[0].deptId === d.id);
-    h += `<tr><td colspan="6" style="background:#eef2f8;font-weight:700">${psEsc(d.name)}</td></tr>`;
-    if (!rs.length) { h += '<tr><td colspan="6" style="color:var(--muted)">Заявок не подано</td></tr>'; return; }
+    if (!rs.length) { empty.push(d.short); return; }
+    h += `<tr class="bn-dept"><td colspan="6">${psEsc(d.name)}</td></tr>`;
     rs.forEach(x => {
       const r = x[0], i = x[1];
       const ap = r.approved === "" || r.approved == null ? r.percent : r.approved;
       const diff = Number(ap) !== Number(r.percent);
-      h += `<tr id="hr_${i}" style="${diff ? "background:#fff7d6" : ""}"><td>${psEsc(r.name)}</td><td>${r.percent}</td><td style="white-space:pre-wrap">${psEsc(r.reason)}</td>` +
+      h += `<tr id="hr_${i}" style="${diff ? "background:#fff7d6" : ""}"><td>${bonusWho(r.name)}</td><td class="bn-num">${r.percent}%</td><td style="white-space:pre-wrap">${psEsc(r.reason)}</td>` +
         `<td><input type="number" min="0" max="100" step="0.5" id="ha_${i}" value="${_attr(ap)}" oninput="hlRow(${i})" style="width:76px"></td>` +
         `<td><input type="text" id="hc_${i}" value="${_attr(r.comment)}" maxlength="500" style="width:100%"></td>` +
         `<td style="text-align:center"><input type="checkbox" id="hk_${i}" ${r.status === "узгоджено" ? "checked" : ""}></td></tr>`;
     });
   });
-  body.innerHTML = h + "</table>";
+  body.innerHTML = h + "</table>" + (empty.length ? `<p class="bn-empty">Заявок не подано: ${empty.map(psEsc).join(", ")}</p>` : "");
 }
 function hlRow(i) {
   const v = document.getElementById("ha_" + i).value.trim();

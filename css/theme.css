@@ -108,3 +108,22 @@ header{position:fixed;inset:0 auto 0 0;width:256px;flex-direction:column;flex-wr
 .vp-clash{background:#fff1ee}
 }
 @media screen and (max-width:700px){#vacModal .vp-form{grid-template-columns:1fr 1fr}#vacModal .vp-form .field:first-child,#vacModal .vp-form .field:nth-child(2),#vacModal .vp-form>.btn{grid-column:span 2}.vp-item{grid-template-columns:1fr auto auto}}
+@media screen{.vp-act{white-space:nowrap}#vacModal .vp-form>.btn[hidden]{display:none}}
+/* Преміювання */
+@media screen {
+.bn-tbl{width:100%}
+.bn-tbl th{position:sticky;top:0;z-index:2}
+.modal .bn-tbl td{vertical-align:top;padding:10px}
+.bn-tbl td small{display:block;color:var(--muted);font-weight:400;margin-top:2px}
+.modal .bn-tbl input[type=number]{font-size:18px;font-weight:700;text-align:center;color:var(--primary);padding:6px}
+.bn-tbl textarea{min-height:52px;padding:8px}
+.bn-num{font-size:18px;font-weight:700;text-align:center}
+.bn-pill{display:inline-block;padding:4px 10px;border-radius:14px;font-size:13px}
+.bn-pill.ok{background:#e1f4e8}.bn-pill.wait{background:#fff3cd}
+.bn-head input[type=checkbox]{width:22px;height:22px}
+.modal .bn-tbl .bn-dept td{background:#eef3fb;font-weight:700;border-left:4px solid var(--accent)}
+.bn-stats{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.bn-stats span{flex:1;background:#eef3fb;border-radius:10px;padding:8px 14px;color:var(--muted)}
+.bn-stats b{display:block;font-size:24px;color:var(--primary)}
+.bn-empty{color:var(--muted);font-size:13px}
+}

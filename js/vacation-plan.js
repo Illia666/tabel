@@ -98,10 +98,53 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       html += `<div class="vp-card"><div class="vp-head"><b>${psEsc(e ? e.name : "(видалений працівник)")}</b><span>${sum} дн.</span></div>` + list.map(({ v, i }) => {
         const clash = all.some((o, k) => k !== i && o.empId === v.empId && o.from <= v.to && o.to >= v.from);
         const info = [v.kind || v.code, v.aid, v.note, v.remark].filter(Boolean).map(psEsc).join(" · ");
-        return `<div class="vp-item${clash ? " vp-clash" : ""}"><b>${ua(v.from)} — ${ua(v.to)}</b><span>${days(v)} дн.</span><span>${info}${clash ? " · ⚠ дати перетинаються" : ""}</span><button class="btn btn-outline btn-sm" aria-label="Видалити" onclick="removeVacation(${i})">✕</button></div>`;
+        return `<div class="vp-item${clash ? " vp-clash" : ""}"><b>${ua(v.from)} — ${ua(v.to)}</b><span>${days(v)} дн.</span><span>${info}${clash ? " · ⚠ дати перетинаються" : ""}</span><span class="vp-act"><button class="btn btn-outline btn-sm" aria-label="Редагувати" title="Редагувати" onclick="editVacation(${i})">✏️</button> <button class="btn btn-outline btn-sm" aria-label="Видалити" onclick="removeVacation(${i})">✕</button></span></div>`;
       }).join("") + "</div>";
     });
     $("vacList").innerHTML = html || '<p style="color:var(--muted)">Відпусток ще не внесено.</p>';
     $("vpSum").textContent = people ? `Працівників: ${people}, днів: ${total}` : "";
   };
+  // Коригування запису
+  let editing = null;
+  const addNew = window.addVacation, addHtml = addBtn.innerHTML;
+  const cancel = document.createElement("button");
+  cancel.className = "btn btn-outline btn-sm"; cancel.textContent = "Скасувати редагування"; cancel.hidden = true;
+  row.appendChild(cancel);
+  const stop = () => { editing = null; addBtn.innerHTML = addHtml; cancel.hidden = true; $("vacNote").value = $("vpRemark").value = $("vpAid").value = ""; };
+  cancel.onclick = stop;
+
+  window.editVacation = function (i) {
+    const v = editing = state.vacations[i];
+    Object.entries({ vacEmp: v.empId, vacCode: v.code, vacFrom: v.from, vacTo: v.to, vacNote: v.note, vpKind: v.kind || KINDS[0], vpYear: v.yFrom, vpAid: v.aid, vpRemark: v.remark })
+      .forEach(([id, val]) => { $(id).value = val || ""; });
+    addBtn.textContent = "💾 Зберегти зміни"; cancel.hidden = false;
+    row.scrollIntoView({ block: "nearest" });
+  };
+
+  // Прибирає з табеля дні старого запису (повертає «Р») і підставляє графік наново
+  function refill(old) {
+    const months = new Map();
+    for (let d = new Date(old.from + "T00:00:00"), end = new Date(old.to + "T00:00:00"); d <= end; d.setDate(d.getDate() + 1)) {
+      const y = d.getFullYear(), m = d.getMonth(), day = d.getDate(), key = getPeriodKey(y, m);
+      const rec = state.records[key] && state.records[key][old.empId];
+      if (!rec || rec[day] !== old.code) continue;
+      rec[day] = "Р";
+      if (old.note && state.notes[key] && state.notes[key][old.empId]) delete state.notes[key][old.empId][day];
+      months.set(key, [y, m]);
+    }
+    months.forEach(([y, m]) => applyVacationsToMonth(y, m));
+  }
+
+  window.addVacation = function () {
+    const old = editing, at = state.vacations.indexOf(old);
+    if (at < 0) { if (old) stop(); return addNew(); }
+    state.vacations.splice(at, 1);
+    const before = state.vacations.length;
+    addNew();
+    if (state.vacations.length === before) { state.vacations.splice(at, 0, old); return; }
+    refill(old); saveState(); renderAll(); window.renderVacList(); stop();
+    showToast("Зміни збережено");
+  };
+  const baseOpen = window.openVacModal;
+  window.openVacModal = function () { stop(); baseOpen(); };
 })();
