@@ -93,3 +93,18 @@ header{position:fixed;inset:0 auto 0 0;width:256px;flex-direction:column;flex-wr
 .modal table tbody tr:hover td{background-color:#f0f6ff}
 .modal .btn-outline{border-color:#9db0d0;color:var(--navy)}
 }
+/* Графік відпусток */
+@media screen {
+#vacModal .vp-form{display:grid!important;grid-template-columns:repeat(4,1fr);gap:10px!important}
+#vacModal .vp-form .field{min-width:0}
+#vacModal .vp-form select,#vacModal .vp-form input{width:100%;min-width:0!important;box-sizing:border-box}
+#vacModal .vp-form .field:first-child{grid-column:span 2}
+#vacModal .vp-form .field:nth-child(2){grid-column:span 2}
+#vacModal .vp-form>.btn{grid-column:span 4;justify-content:center}
+.vp-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;color:var(--muted)}
+.vp-card{border:1px solid var(--border);border-radius:10px;margin-bottom:8px;overflow:hidden}
+.vp-head{display:flex;justify-content:space-between;gap:8px;padding:7px 12px;background:#eef3fb}
+.vp-item{display:grid;grid-template-columns:190px 56px 1fr auto;gap:8px;align-items:center;padding:5px 12px;border-top:1px solid var(--border)}
+.vp-clash{background:#fff1ee}
+}
+@media screen and (max-width:700px){#vacModal .vp-form{grid-template-columns:1fr 1fr}#vacModal .vp-form .field:first-child,#vacModal .vp-form .field:nth-child(2),#vacModal .vp-form>.btn{grid-column:span 2}.vp-item{grid-template-columns:1fr auto auto}}
