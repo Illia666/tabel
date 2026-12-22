@@ -94,8 +94,9 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       const list = items.filter(x => x.v.empId === id).sort((a, b) => a.v.from.localeCompare(b.v.from));
       if (!list.length) return;
       const e = state.employees.find(x => x.id === id), sum = list.reduce((n, x) => n + days(x.v), 0);
+      const base = list.filter(x => (x.v.kind || KINDS[0]) === KINDS[0]).reduce((n, x) => n + days(x.v), 0), extraD = sum - base;
       people++; total += sum;
-      html += `<div class="vp-card"><div class="vp-head"><b>${psEsc(e ? e.name : "(видалений працівник)")}</b><span>${sum} дн.</span></div>` + list.map(({ v, i }) => {
+      html += `<div class="vp-card"><div class="vp-head"><b>${psEsc(e ? e.name : "(видалений працівник)")}</b><span class="${base > 24 ? 'vp-over' : ''}">${base ? "основна " + base + " з 24 · " : ""}${extraD ? "додаткова " + extraD + " · " : ""}разом ${sum} дн.</span></div>` + list.map(({ v, i }) => {
         const clash = all.some((o, k) => k !== i && o.empId === v.empId && o.from <= v.to && o.to >= v.from);
         const info = [v.kind || v.code, v.aid, v.note, v.remark].filter(Boolean).map(psEsc).join(" · ");
         return `<div class="vp-item${clash ? " vp-clash" : ""}"><b>${ua(v.from)} — ${ua(v.to)}</b><span>${days(v)} дн.</span><span>${info}${clash ? " · ⚠ дати перетинаються" : ""}</span><span class="vp-act"><button class="btn btn-outline btn-sm" aria-label="Редагувати" title="Редагувати" onclick="editVacation(${i})">✏️</button> <button class="btn btn-outline btn-sm" aria-label="Видалити" onclick="removeVacation(${i})">✕</button></span></div>`;
