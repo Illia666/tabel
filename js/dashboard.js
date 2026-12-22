@@ -49,7 +49,7 @@
     <h3>Дашборд керівника · ${psEsc(period)}</h3>
     <div class="hdbar"><strong>${s.percent}%</strong> Подано ${s.sent} із ${rows.length}
     <progress value="${s.sent}" max="${rows.length}"></progress>Очікуємо: ${s.missing}</div>
-    <div class="hdgrid">${fields.map(([,name],i)=>`<div>${name}<b>${s.sums[i].toLocaleString("uk-UA")}</b></div>`).join("")}</div>
+    <p>Строк: ${psEsc(rows[0].deadline||"—")} (Київ) · Вчасно: ${rows.filter(r=>r.timing==="Вчасно").length} · Із запізненням: ${rows.filter(r=>r.timing==="Із запізненням").length} · Прострочено: ${rows.filter(r=>r.timing==="Прострочено").length}</p><div class="hdgrid">${fields.map(([,name],i)=>`<div>${name}<b>${s.sums[i].toLocaleString("uk-UA")}</b></div>`).join("")}</div>
     <small>Підсумки всіх поданих табелів. Окрім кількості працівників, показники наведено в людино-днях. ${s.incomplete ? "Без підсумків: "+s.incomplete : ""}</small>
     <div class="hdfilter"><input type="search" placeholder="Пошук підрозділу" aria-label="Пошук підрозділу">
     <select aria-label="Статус подання"><option>Усі підрозділи</option><option>Не подали</option><option>Подали</option></select>
@@ -60,7 +60,7 @@
       const term=q("input").value.trim().toLowerCase(), mode=q("select").selectedIndex;
       const list=rows.filter(r=>r.name.toLowerCase().includes(term) && (!mode || !!r.sentAt === (mode===2)));
       q("tbody").innerHTML=list.map(r=>`<tr><td>${psEsc(r.name)}</td>
-        <td style="color:${r.sentAt?"#086859":"#a33a22"}">${r.sentAt?"Подано<small>"+psEsc(String(r.sentAt))+"</small>":"Не подано"}${r.sentAt&&!valid(r)?"Без підсумків":""}</td>
+        <td style="color:${r.sentAt?"#086859":"#a33a22"}">${psEsc(r.timing||(r.sentAt?"Подано":"Не подано"))+(r.sentAt?"<small>"+psEsc(String(r.firstAt||r.sentAt))+"</small>":"")}${r.sentAt&&!valid(r)?"Без підсумків":""}</td>
         ${fields.map(([k])=>"<td>"+(valid(r)?Number(r[k])||0:"—")+"</td>").join("")}</tr>`).join("") || '<tr><td colspan="8">Підрозділів не знайдено</td></tr>';
     };
     q("input").oninput=q("select").onchange=draw;
