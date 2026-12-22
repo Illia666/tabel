@@ -137,7 +137,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       html += `<div class="vp-card"><div class="vp-head"><b>${psEsc(e ? e.name : "(видалений працівник)")}</b><span class="vp-sums">${sums || ""}${sums ? " · " : ""}разом ${sum} дн.</span></div>` + list.map(({ v, i }) => {
         const clash = all.some((o, k) => k !== i && o.empId === v.empId && o.from <= v.to && o.to >= v.from);
         const info = [v.kind || v.code, v.aid, v.note, v.remark].filter(Boolean).map(psEsc).join(" · ");
-        return `<div class="vp-item${clash ? " vp-clash" : ""}"><b>${ua(v.from)} — ${ua(v.to)}</b><span>${days(v)} дн.</span><span>${info}${clash ? " · ⚠ дати перетинаються" : ""}</span><span class="vp-act"><button class="btn btn-outline btn-sm" aria-label="Редагувати" title="Редагувати" onclick="editVacation(${i})">✏️</button> <button class="btn btn-outline btn-sm" aria-label="Видалити" onclick="removeVacation(${i})">✕</button></span></div>`;
+        return `<div class="vp-item${clash ? " vp-clash" : ""}"><b>${ua(v.from)} — ${ua(v.to)}</b><span>${days(v)} дн.</span><span>${info}${clash ? " · ⚠ дати перетинаються" : ""}</span><span class="vp-act"><button class="btn btn-outline btn-sm" aria-label="Редагувати" title="Редагувати" onclick="editVacation(${i})">✏️ Змінити / перенести</button> <button class="btn btn-outline btn-sm" aria-label="Видалити" onclick="removeVacation(${i})">✕</button></span></div>`;
       }).join("") + "</div>";
     });
     $("vacList").innerHTML = html || '<p style="color:var(--muted)">Відпусток ще не внесено.</p>';
@@ -169,20 +169,43 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       const rec = state.records[key] && state.records[key][old.empId];
       if (!rec || rec[day] !== old.code) continue;
       rec[day] = "Р";
-      if (old.note && state.notes[key] && state.notes[key][old.empId]) delete state.notes[key][old.empId][day];
+      if (old.note && state.notes[key]?.[old.empId]?.[day]===old.note) delete state.notes[key][old.empId][day];
       months.set(key, [y, m]);
     }
-    months.forEach(([y, m]) => applyVacationsToMonth(y, m));
+
   }
 
   window.addVacation = function () {
     const old = editing, at = state.vacations.indexOf(old);
     if (at < 0) { if (old) stop(); return addNew(); }
+    const from=$("vacFrom").value,to=$("vacTo").value;
+    if(!from||!to||from>to||Date.parse(to)-Date.parse(from)>3660*86400000)return showToast("Перевірте дати");
+    if($("vacEmp").value!==old.empId)return showToast("Не можна переносити відпустку на іншого працівника");
+    const moved=old.from!==from||old.to!==to;
+    const moves=[...(old.moves||[])];
+    if(moved){
+      const reason=(prompt("Чому переносите відпустку?")||"").trim();
+      if(!reason)return showToast("Перенесення скасовано");
+      const by=window.wfActorName()||(prompt("Ваше ПІБ")||"").trim();
+      if(!by)return;
+      document.getElementById("wfActor").value=by;
+      moves.push({before:old.from+" — "+old.to,after:from+" — "+to,reason,by,at:new Date().toLocaleString("uk-UA",{timeZone:"Europe/Kyiv"})});
+    }
     state.vacations.splice(at, 1);
     const before = state.vacations.length;
-    addNew();
+    try { window.wfMoving=true; addNew(); } finally {window.wfMoving=false;}
     if (state.vacations.length === before) { state.vacations.splice(at, 0, old); return; }
-    refill(old); saveState(); renderAll(); window.renderVacList(); stop();
+    const updated=state.vacations[before];updated.moves=moves;
+    refill(old);
+    for(let t=Date.parse(from);t<=Date.parse(to);t+=86400000){
+      const dt=new Date(t),y=dt.getUTCFullYear(),m=dt.getUTCMonth(),day=dt.getUTCDate(),key=getPeriodKey(y,m);
+      if(!state.records[key]||isNonWorkingDay(y,m,day))continue;
+      const cells=state.records[key][updated.empId] ||= {};
+      if(cells[day]&&cells[day]!=="Р"&&cells[day]!==updated.code)continue;
+      cells[day]=updated.code;
+      if(updated.note){const notes=state.notes[key] ||= {}; (notes[updated.empId] ||= {})[day]=updated.note;}
+    }
+    saveState(); renderAll(); window.renderVacList(); stop();
     showToast("Зміни збережено");
   };
   const baseOpen = window.openVacModal;

@@ -19,6 +19,7 @@
 
   // ===== 1. Перевірка табеля =====
   function check() {
+    const bad=new Map();
     const y = +state.year, m = +state.month, rec = state.records[key()] || {};
     const out = [], max = getActiveMaxDay(y, m);
     const leave = new Set(["В", "Д", "ДО", "НА", "БЗ", "Н"]);
@@ -49,11 +50,19 @@
         } else if (!expected.length && leave.has(actual)) reason = "відпустка «" + actual + "» у табелі без запису в графіку";
         else if (!actual) reason = "порожні робочі дні";
         if (!reason) continue;
+        bad.set(e.id+"|"+d,reason);
         if (!issues.has(reason)) issues.set(reason, []);
         issues.get(reason).push(d);
       }
       issues.forEach((days, reason) => out.push([short(e.name), dates(days) + " — " + reason]));
     }
+    document.querySelectorAll("#tabelBody .day-cell").forEach(td=>{
+      const pos=info(td);if(!pos)return;
+      const warning=bad.get(pos.emp+"|"+pos.d);
+      if(!td.dataset.originalTitle)td.dataset.originalTitle=td.title;
+      td.classList.toggle("wf-error",!!warning);
+      td.title=td.dataset.originalTitle+(warning?" · ⚠ "+warning:"");
+    });
     return out;
   }
   const issuesHtml = i => i.length ? `<ul>${i.map(x => `<li><b>${psEsc(x[0])}</b> — ${psEsc(x[1])}</li>`).join("")}</ul>` : "<p>✅ Зауважень немає.</p>";
@@ -133,9 +142,10 @@
     if (e.key === "Escape") clearSel();
     else if (e.key.toLowerCase() in map || e.key in map) { e.preventDefault(); applyCode(map[e.key] !== undefined ? map[e.key] : map[e.key.toLowerCase()]); }
   });
-  new MutationObserver(() => { paint(); refreshLock(); }).observe($("tabelBody"), { childList: true });
+  new MutationObserver(() => { paint(); refreshLock(); check(); }).observe($("tabelBody"), { childList: true });
   refreshLock();
 
+  check();
   // ===== Спільне завантаження всіх підрозділів =====
   let cache = null, cacheAt = 0;
   async function loadAll(force) {
