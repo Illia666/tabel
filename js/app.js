@@ -1190,7 +1190,7 @@ function askPin(pid, msg) {
   const w = { pid: pid };
   w.p = new Promise(res => { w.res = res; });
   _pinWait = w;
-  document.getElementById("pinTitle").textContent = "🔒 PIN-код " + (pid === "__admin" ? "кадрової панелі" : pid === "__head" ? "голови (узгодження премій)" : "підрозділу «" + getDept(pid).short + "»");
+  document.getElementById("pinTitle").textContent = "🔒 PIN-код " + (pid === "__admin" ? "кадрової панелі" : pid === "__head" ? "голови" : "підрозділу «" + getDept(pid).short + "»");
   document.getElementById("pinMsg").textContent = msg || "";
   document.getElementById("pinInput").value = "";
   document.getElementById("pinModal").classList.add("open");
@@ -1206,7 +1206,7 @@ function submitPin(ok) {
   w.res(ok && v ? v : null);
 }
 async function serverCall(body) {
-  const pid = body.deptId || ((body.action === "bonusAll" || body.action === "bonusApprove") ? "__head" : "__admin");
+  const pid = body.deptId || ((body.action === "headOverview" || body.action === "bonusAll" || body.action === "bonusApprove") ? "__head" : "__admin");
   for (;;) {
     const res = await fetch(cloudUrl(), {
       method: "POST",
@@ -2136,9 +2136,23 @@ function deleteDeptRows(sh, deptId) {
   }
 }
 
-function saveDeptData(ss, deptId, deptData, baseRev, force) {
+function sameLeaveNorms_(before, after) {
+  function snapshot(list) {
+    return list.map(function(e) {
+      return JSON.stringify([String(e.id), String(e.name), e.vacBase, e.vacExtra, e.vacDs]);
+    }).sort().join("|");
+  }
+  return snapshot(before || []) === snapshot(after || []);
+}
+function saveDeptData(ss, deptId, deptData, baseRev, force, ownPin) {
   if (!deptData || typeof deptData !== "object") return { status: "error", message: "Немає даних для збереження" };
   var cur = readDept(ss, deptId);
+  if (!ownPin) {
+    var prior = cur ? JSON.parse(cur.json) : {};
+    if (!sameLeaveNorms_(prior.employees, deptData.employees)) {
+      return { status: "error", message: "Для зміни працівників або норм потрібен PIN підрозділу" };
+    }
+  }
   if (cur && !force && cur.updatedAt !== String(baseRev || "")) {
     return { status: "conflict", updatedAt: cur.updatedAt };
   }
@@ -2258,7 +2272,7 @@ function handleOverview(ss, periodLabel) {
     var t = tot[DEPARTMENTS[d].name];
     rows.push({
       id: DEPARTMENTS[d].id, name: DEPARTMENTS[d].name, sentAt: st[d],
-      count: t ? t[2] : 0, worked: t ? t[3] : 0, study: t ? t[4] : 0, leave: t ? t[5] : 0,
+      hasTotals: !!t, count: t ? t[2] : 0, worked: t ? t[3] : 0, study: t ? t[4] : 0, leave: t ? t[5] : 0,
       maternity: t ? t[6] : 0, unpaid: t ? t[7] : 0, sick: t ? t[8] : 0, trip: t ? t[9] : 0, other: t ? t[10] : 0
     });
   }
@@ -2314,9 +2328,10 @@ function doPost(e) {
       if (pe) return jsonOut({ status: "pin", message: pe });
       return jsonOut(handleOverview(ss, String(data.periodLabel || "")));
     }
-    if (action === "bonusAll" || action === "bonusApprove") {
+    if (action === "headOverview" || action === "bonusAll" || action === "bonusApprove") {
       var ph = checkPin("__head", pin, [getPinValue("head")]);
       if (ph) return jsonOut({ status: "pin", message: ph });
+      if (action === "headOverview") return jsonOut(handleOverview(ss, String(data.periodLabel || "")));
       if (action === "bonusAll") return jsonOut(bonusAll(ss, String(data.period || "")));
       return jsonOut(bonusApprove(ss, data));
     }
@@ -2329,7 +2344,7 @@ function doPost(e) {
     if (action === "bonusSave") return jsonOut(bonusSave(ss, dept, data));
     if (action === "bonusWithdraw") return jsonOut(bonusWithdraw(ss, dept, String(data.period || "")));
     if (action === "load") return jsonOut(loadDeptData(ss, dept.id));
-    if (action === "save") return jsonOut(saveDeptData(ss, dept.id, data.deptData, data.baseRev, data.force));
+    if (action === "save") return jsonOut(saveDeptData(ss, dept.id, data.deptData, data.baseRev, data.force, pin === String(getPinValue(dept.id))));
     if (action === "sync") return jsonOut(handleSync(data, ss, dept));
     return jsonOut({ status: "error", message: "Невідома дія: " + action });
   } catch (err) {

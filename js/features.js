@@ -181,46 +181,116 @@
     $("fxR").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const p = people[+b.dataset.i]; d.remove(); openDeptFromHr(p.id); setTimeout(() => { $("empSearch").value = short(p.name); $("empSearch").dispatchEvent(new Event("input")); }, 600); };
   }
 
-  // ===== Норми відпусток: коригування керівництвом по всіх підрозділах =====
-  async function normsAdmin() {
-    const all = [], F = [["vacBase", 24], ["vacExtra", 0], ["vacDs", 0]], changed = new Map();
-    const dl = dlg("🧮 Норми днів відпустки", '<p style="color:var(--muted)">Змінюйте числа й натисніть «Зберегти». Основна за замовчуванням 24 дні, додаткова й за стаж — 0.</p><p id="fxNProg">⏳ Завантаження…</p><table class="hr-tbl"><thead><tr><th>Працівник</th><th>Основна</th><th>Додаткова</th><th>За стаж (ДС)</th></tr></thead><tbody id="fxNBody"></tbody></table><p><button class="btn btn-success" id="fxNSave">💾 Зберегти</button> <span id="fxNMsg"></span></p>', 900);
-    dl.querySelector(".fx-body").addEventListener("input", ev => {
-      const i = ev.target.dataset; if (!i || i.f === undefined) return;
-      changed.set(i.d + "|" + i.e + "|" + i.f, Math.max(0, Math.min(120, parseInt(ev.target.value, 10) || 0)));
-    });
-    $("fxNSave").onclick = async () => {
-      if (!changed.size) { $("fxNMsg").textContent = "Змін немає"; return; }
-      const byDept = new Set();
-      changed.forEach((v, k) => { const [di, ei, f] = k.split("|"); all[di].data.employees[ei][f] = v; byDept.add(+di); });
-      let ok = 0; const bad = [];
-      $("fxNMsg").textContent = "⏳ Збереження…";
-      for (const di of byDept) {
-        const d = all[di];
-        try { const r = await serverAuthCall(d.id, "save", { deptData: d.data, baseRev: d.rev || "" }); if (r.status === "ok") { d.rev = r.updatedAt; ok++; } else bad.push(d.name + (r.status === "conflict" ? " (дані змінено кимось іншим, відкрийте вікно ще раз)" : "")); }
-        catch (e) { bad.push(d.name); }
+  // Норми відпусток одного підрозділу
+  function openDeptNorms() {
+    const fields = [["vacBase", 24], ["vacExtra", 0], ["vacDs", 0]];
+    const dept = DEPARTMENTS.find(d => d.id === state.currentDept);
+    if (!LOCKED_DEPT || !dept || !cloudUrl()) return showToast("Оберіть підрозділ і підключіть сервер");
+    const dl = dlg("🧮 Норми відпусток", `
+      <strong>${psEsc(dept.name)}</strong>
+      <p>Річні норми в днях. За замовчуванням — 24 дні основної відпустки.</p>
+      <div style="overflow:auto"><table class="hr-tbl"><thead><tr><th>Працівник</th><th>Основна</th><th>Додаткова</th><th>За стаж (ДС)</th></tr></thead><tbody></tbody></table></div>
+      <p><button class="btn btn-success">💾 Зберегти норми підрозділу</button> <span role="status"></span></p>`, 900);
+    const q = sel => dl.querySelector(sel);
+    const rows = q("tbody"), save = q(".btn-success"), msg = q("[role=status]"), close = q(".fx-x");
+    let data, rev, dirty = false;
+    const discard = () => !dirty || confirm("Відкинути незбережені зміни норм відпусток?");
+    close.onclick = () => { if (discard()) dl.remove(); };
+    rows.oninput = () => { dirty = true; save.disabled = false; msg.textContent = "Є незбережені зміни"; };
+    async function loadDept() {
+      dirty = false;
+      rows.replaceChildren();
+      save.disabled = true;
+      msg.textContent = "Завантаження…";
+      try {
+        const r = await serverAuthCall(dept.id, "load");
+        if (!dl.isConnected || dept.id !== state.currentDept) return dl.remove();
+        if (r.status !== "ok") throw new Error(r.message || "Помилка сервера");
+        if (!r.found || !r.data?.employees?.length) { msg.textContent = "На сервері немає працівників цього підрозділу"; return; }
+        data = r.data;
+        rev = r.updatedAt;
+        rows.innerHTML = data.employees.map((e,i) =>
+          `<tr><td>${bonusWho(e.name)}</td>` + fields.map(([f,def]) =>
+            `<td><input required type="number" min="0" max="120" step="1" style="width:72px" data-i="${i}" data-f="${f}" value="${e[f] === "" ? def : Number(e[f] ?? def)}"></td>`
+          ).join("") + "</tr>").join("");
+        msg.textContent = "Працівників: " + data.employees.length;
+      } catch (e) { msg.textContent = e?.pinCancelled ? "PIN не введено" : "Не вдалося завантажити дані підрозділу"; }
+    }
+    save.onclick = async () => {
+      const inputs = [...rows.querySelectorAll("input")];
+      if (!dirty || inputs.some(el => !el.reportValidity())) return;
+      const id = dept.id;
+      if (id !== state.currentDept) { msg.textContent = "Підрозділ змінився. Відкрийте вікно повторно."; return; }
+      if (cloudBusy || cloudMeta(id).dirty) {
+        msg.textContent = "Спочатку дочекайтеся синхронізації табеля"; return;
       }
-      changed.clear();
-      $("fxNMsg").textContent = `Збережено підрозділів: ${ok}` + (bad.length ? ". Не збережено: " + bad.join("; ") : "");
-      if (ok && all.some(d => d.id === state.currentDept)) showToast("Оновіть сторінку, щоб побачити зміни у поточному підрозділі");
+      inputs.forEach(el => { data.employees[el.dataset.i][el.dataset.f] = el.valueAsNumber; el.disabled = true; });
+      save.disabled = close.disabled = true;
+      msg.textContent = "Збереження…";
+      try {
+        const r = await serverAuthCall(id, "save", { deptData: data, baseRev: rev || "" });
+        if (r.status !== "ok") {
+          msg.textContent = r.status === "conflict" ? "Дані змінилися. Скопіюйте свої зміни та відкрийте вікно повторно." : "Не вдалося зберегти";
+          return;
+        }
+        rev = r.updatedAt;
+        dirty = false;
+        msg.textContent = "Збережено — " + dept.name;
+        if (state.currentDept === id) await cloudPull();
+      } catch (e) { msg.textContent = dirty ? "Збереження не підтверджено. Спробуйте ще раз." : "Збережено. Оновіть сторінку."; }
+      finally {
+        inputs.forEach(el => el.disabled = false);
+        close.disabled = false;
+        save.disabled = !dirty;
+      }
     };
-    let n = 0;
+    loadDept();
+  }
+
+  const normsButton = document.createElement("button");
+  normsButton.className = "btn btn-glass";
+  normsButton.textContent = "🧮 Норми відпусток";
+  normsButton.onclick = openDeptNorms;
+  if (LOCKED_DEPT) document.querySelector('button[onclick^="openVacModal"]').after(normsButton);
+
+  async function viewAllNorms() {
+    if (LOCKED_DEPT) return;
+    const year = Number(state.year);
+    const dl = dlg("🧮 Норми відпусток · лише перегляд · " + year, `
+      <small>Використано за графіком до сьогодні включно. Майбутні дні не віднято.</small><p role="status">Перевірка доступу…</p>
+      <div style="overflow:auto"><table class="hr-tbl"><thead><tr><th>Працівник</th><th>Основна</th><th>Додаткова</th><th>За стаж (ДС)</th><th>Разом</th><th>Використано</th><th>Залишилось</th></tr></thead><tbody></tbody></table></div>`, 1160);
+    const body = dl.querySelector("tbody"), msg = dl.querySelector("[role=status]");
     try {
-      for (const d of DEPARTMENTS) {
-        $("fxNProg").textContent = `⏳ Завантажено ${n} з ${DEPARTMENTS.length}…`; n++;
-        let r;
-        try { r = await serverAuthCall(d.id, "load"); } catch (e) { if (e && e.pinCancelled) { $("fxNProg").textContent = "PIN не введено"; return; } continue; }
-        if (!r || !r.found || !r.data || !Array.isArray(r.data.employees)) continue;
-        const di = all.push({ id: d.id, name: d.name, data: r.data, rev: r.updatedAt }) - 1;
-        $("fxNBody").insertAdjacentHTML("beforeend", `<tr class="bn-dept"><td colspan="4">${psEsc(d.name)}</td></tr>` + r.data.employees.map((e, ei) =>
-          `<tr><td>${bonusWho(e.name)}</td>` + F.map(([f, def]) => `<td><input type="number" min="0" max="120" style="width:72px" data-d="${di}" data-e="${ei}" data-f="${f}" value="${e[f] !== undefined && e[f] !== "" ? e[f] : def}"></td>`).join("") + "</tr>").join(""));
+      const access = await serverCall({action:"overview", periodLabel:hrLabel()});
+      if (access.status !== "ok") throw Error();
+    } catch { msg.textContent = "Доступ не підтверджено"; return; }
+    let errors = 0, count = 0;
+    for (const d of DEPARTMENTS) {
+      if (!dl.isConnected) return;
+      msg.textContent = "Завантаження: " + d.name;
+      let html = `<tr class="bn-dept"><td colspan="7">${psEsc(d.name)}</td></tr>`;
+      try {
+        const r = await serverAuthCall(d.id,"load");
+        if (r.status !== "ok") throw Error();
+        const list = r.found ? r.data.employees : [];
+        if (!list.length) html += '<tr><td colspan="7">Немає працівників на сервері</td></tr>';
+        html += list.map(e => {
+          const b = window.leaveBalance(e, r.data.vacations, year);
+          return `<tr><td>${bonusWho(e.name || "")}</td><td>${b.limits.join("</td><td>")}</td><td><b>${b.total}</b></td><td>${b.taken}</td><td style="font-weight:700;color:${b.left<0?"#ac2424":"#086859"}">${b.left}</td></tr>`;
+        }).join("");
+        count += list.length;
+      } catch (e) {
+        if (e?.pinCancelled) { msg.textContent = "Завантаження перервано"; return; }
+        errors++;
+        html += '<tr><td colspan="7">Не вдалося отримати дані</td></tr>';
       }
-      $("fxNProg").textContent = all.length ? "" : "Немає даних підрозділів на сервері";
-    } catch (err) { $("fxNProg").textContent = "Помилка: " + (err && err.message || err); }
+      body.insertAdjacentHTML("beforeend",html);
+    }
+    msg.textContent = "Працівників: " + count + (errors ? ". Не завантажено підрозділів: " + errors : "");
   }
 
   const foot = document.querySelector('#hrModal button[onclick^="printAllDepts"]').parentElement;
-  [["📊 Зведений табель (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll], ["🧮 Норми відпусток", normsAdmin]].forEach(([t, f]) => {
+  [["📊 Зведений табель (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll], ["🧮 Норми відпусток · перегляд", viewAllNorms]].forEach(([t, f]) => {
     const b = document.createElement("button"); b.className = "btn btn-outline btn-sm"; b.textContent = t; b.onclick = f; foot.append(b);
   });
 })();

@@ -27,7 +27,7 @@
     baseAdd();
     if (state.vacations.length === before) return;
     Object.assign(state.vacations[before], extra);
-    saveState();
+    saveState(); window.renderVacList();
     $("vpAid").value = $("vpRemark").value = "";
   };
 
@@ -76,18 +76,39 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
   // Зручний список: групи за працівниками, дні, рік, перетини
   // Норма днів відпустки на працівника (в когось є додаткові, в когось ні)
   const NORM = [["vacBase", "Основна", 24], ["vacExtra", "Додаткова", 0], ["vacDs", "За стаж (ДС)", 0]];
-  const norm = e => NORM.map(([f, , d]) => (e && e[f] !== undefined && e[f] !== "" ? Number(e[f]) : d));
+  const norm = e => NORM.map(([f, , d]) => (e && e[f] != null && e[f] !== "" ? Number(e[f]) : d));
   const nb = document.createElement("div");
   nb.className = "vp-norm";
-  nb.innerHTML = '<b>Норма днів на рік для працівника:</b>' + NORM.map(([f, t]) => `<label>${t} <input type="number" min="0" max="120" id="vn_${f}"></label>`).join("");
+  function leaveBalance(e, vacations, year, today = new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Kyiv"}).format(new Date())) {
+    const limits = norm(e), used = [0,0,0], seen = new Set();
+    const first = Date.UTC(+year,0,1), last = Math.min(Date.UTC(+year,11,31),Date.parse(today));
+    for (const v of vacations || []) {
+      if (v.empId !== e.id || (v.code && !["В","Д"].includes(v.code))) continue;
+      let i = KINDS.indexOf(v.kind || KINDS[0]);
+      if (i < 0 || i > 2) continue;
+      if (i === 0 && v.code === "Д") i = 1;
+      const end = Math.min(last, Date.parse(v.to));
+      for (let t = Math.max(first, Date.parse(v.from)); t <= end; t += 86400000) {
+        if (!seen.has(t)) { seen.add(t); used[i]++; }
+      }
+    }
+    const total = limits.reduce((a,b)=>a+b,0);
+    return {limits, used, total, taken:seen.size, left:total-seen.size, remaining:limits.map((n,i)=>n-used[i])};
+  }
+  window.leaveBalance = leaveBalance;
   row.before(nb);
-  const curEmp = () => state.employees.find(x => x.id === $("vacEmp").value);
-  const fillNorm = () => { const e = curEmp(), v = norm(e); NORM.forEach(([f], i) => { $("vn_" + f).value = v[i]; $("vn_" + f).disabled = !e; }); };
-  NORM.forEach(([f]) => $("vn_" + f).addEventListener("change", () => {
-    const e = curEmp(); if (!e) return;
-    const n = Math.max(0, Math.min(120, parseInt($("vn_" + f).value, 10) || 0));
-    e[f] = n; saveState(); window.renderVacList();
-  }));
+  nb.setAttribute("aria-live","polite");
+  const fillNorm = () => {
+    const e = state.employees.find(x => x.id === $("vacEmp").value);
+    if (!e) { nb.textContent = "Оберіть працівника"; return; }
+    const y = Number($("vpShow")?.value || state.year);
+    const b = leaveBalance(e,state.vacations,y);
+    nb.innerHTML = `<div style="width:100%;line-height:1.6">
+      <strong style="font-size:16px;color:${b.left < 0 ? "#ac2424" : "#086859"}">Залишилось: ${b.left} дн.</strong>
+      <span> · Використано ${b.taken} з ${b.total} дн. за ${y} рік</span>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 16px">${NORM.map(([,t],i)=>`<span>${t} — <b style="color:${b.remaining[i]<0?"#ac2424":"inherit"}">${b.remaining[i]} дн.</b></span>`).join("")}</div>
+      <small>За графіком до сьогодні включно. Майбутні дні не віднято.</small></div>`;
+  };
   $("vacEmp").addEventListener("change", fillNorm);
 
   row.classList.add("vp-form");
@@ -103,6 +124,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
     const cur = sel.value;
     sel.innerHTML = '<option value="">усі</option>' + years.map(y => `<option>${y}</option>`).join("");
     sel.value = years.includes(cur) ? cur : "";
+    fillNorm();
     const items = all.map((v, i) => ({ v, i })).filter(x => !sel.value || x.v.from.startsWith(sel.value));
     const ids = [...new Set([...state.employees.map(e => e.id), ...items.map(x => x.v.empId)])];
     let html = "", people = 0, total = 0;
@@ -110,9 +132,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       const list = items.filter(x => x.v.empId === id).sort((a, b) => a.v.from.localeCompare(b.v.from));
       if (!list.length) return;
       const e = state.employees.find(x => x.id === id), sum = list.reduce((n, x) => n + days(x.v), 0);
-      const nrm = norm(e), used = [KINDS[0], KINDS[1], KINDS[2]].map(k => list.filter(x => (x.v.kind || KINDS[0]) === k).reduce((n, x) => n + days(x.v), 0));
-      const part = (t, u, n) => (u || n) ? `<span class="${u > n ? "vp-over" : ""}">${t} ${u}${n ? " з " + n + " (зал. " + (n - u) + ")" : " (норми немає)"}</span>` : "";
-      const sums = [part("основна", used[0], nrm[0]), part("додаткова", used[1], nrm[1]), part("за стаж", used[2], nrm[2])].filter(Boolean).join(" · ");
+      const sums = "За графіком";
       people++; total += sum;
       html += `<div class="vp-card"><div class="vp-head"><b>${psEsc(e ? e.name : "(видалений працівник)")}</b><span class="vp-sums">${sums || ""}${sums ? " · " : ""}разом ${sum} дн.</span></div>` + list.map(({ v, i }) => {
         const clash = all.some((o, k) => k !== i && o.empId === v.empId && o.from <= v.to && o.to >= v.from);
@@ -136,6 +156,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
     const v = editing = state.vacations[i];
     Object.entries({ vacEmp: v.empId, vacCode: v.code, vacFrom: v.from, vacTo: v.to, vacNote: v.note, vpKind: v.kind || KINDS[0], vpYear: v.yFrom, vpAid: v.aid, vpRemark: v.remark })
       .forEach(([id, val]) => { $(id).value = val || ""; });
+    fillNorm();
     addBtn.textContent = "💾 Зберегти зміни"; cancel.hidden = false;
     row.scrollIntoView({ block: "nearest" });
   };
