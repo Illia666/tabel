@@ -181,8 +181,46 @@
     $("fxR").onclick = e => { const b = e.target.closest("[data-i]"); if (!b) return; const p = people[+b.dataset.i]; d.remove(); openDeptFromHr(p.id); setTimeout(() => { $("empSearch").value = short(p.name); $("empSearch").dispatchEvent(new Event("input")); }, 600); };
   }
 
+  // ===== Норми відпусток: коригування керівництвом по всіх підрозділах =====
+  async function normsAdmin() {
+    const all = [], F = [["vacBase", 24], ["vacExtra", 0], ["vacDs", 0]], changed = new Map();
+    const dl = dlg("🧮 Норми днів відпустки", '<p style="color:var(--muted)">Змінюйте числа й натисніть «Зберегти». Основна за замовчуванням 24 дні, додаткова й за стаж — 0.</p><p id="fxNProg">⏳ Завантаження…</p><table class="hr-tbl"><thead><tr><th>Працівник</th><th>Основна</th><th>Додаткова</th><th>За стаж (ДС)</th></tr></thead><tbody id="fxNBody"></tbody></table><p><button class="btn btn-success" id="fxNSave">💾 Зберегти</button> <span id="fxNMsg"></span></p>', 900);
+    dl.querySelector(".fx-body").addEventListener("input", ev => {
+      const i = ev.target.dataset; if (!i || i.f === undefined) return;
+      changed.set(i.d + "|" + i.e + "|" + i.f, Math.max(0, Math.min(120, parseInt(ev.target.value, 10) || 0)));
+    });
+    $("fxNSave").onclick = async () => {
+      if (!changed.size) { $("fxNMsg").textContent = "Змін немає"; return; }
+      const byDept = new Set();
+      changed.forEach((v, k) => { const [di, ei, f] = k.split("|"); all[di].data.employees[ei][f] = v; byDept.add(+di); });
+      let ok = 0; const bad = [];
+      $("fxNMsg").textContent = "⏳ Збереження…";
+      for (const di of byDept) {
+        const d = all[di];
+        try { const r = await serverAuthCall(d.id, "save", { deptData: d.data, baseRev: d.rev || "" }); if (r.status === "ok") { d.rev = r.updatedAt; ok++; } else bad.push(d.name + (r.status === "conflict" ? " (дані змінено кимось іншим, відкрийте вікно ще раз)" : "")); }
+        catch (e) { bad.push(d.name); }
+      }
+      changed.clear();
+      $("fxNMsg").textContent = `Збережено підрозділів: ${ok}` + (bad.length ? ". Не збережено: " + bad.join("; ") : "");
+      if (ok && all.some(d => d.id === state.currentDept)) showToast("Оновіть сторінку, щоб побачити зміни у поточному підрозділі");
+    };
+    let n = 0;
+    try {
+      for (const d of DEPARTMENTS) {
+        $("fxNProg").textContent = `⏳ Завантажено ${n} з ${DEPARTMENTS.length}…`; n++;
+        let r;
+        try { r = await serverAuthCall(d.id, "load"); } catch (e) { if (e && e.pinCancelled) { $("fxNProg").textContent = "PIN не введено"; return; } continue; }
+        if (!r || !r.found || !r.data || !Array.isArray(r.data.employees)) continue;
+        const di = all.push({ id: d.id, name: d.name, data: r.data, rev: r.updatedAt }) - 1;
+        $("fxNBody").insertAdjacentHTML("beforeend", `<tr class="bn-dept"><td colspan="4">${psEsc(d.name)}</td></tr>` + r.data.employees.map((e, ei) =>
+          `<tr><td>${bonusWho(e.name)}</td>` + F.map(([f, def]) => `<td><input type="number" min="0" max="120" style="width:72px" data-d="${di}" data-e="${ei}" data-f="${f}" value="${e[f] !== undefined && e[f] !== "" ? e[f] : def}"></td>`).join("") + "</tr>").join(""));
+      }
+      $("fxNProg").textContent = all.length ? "" : "Немає даних підрозділів на сервері";
+    } catch (err) { $("fxNProg").textContent = "Помилка: " + (err && err.message || err); }
+  }
+
   const foot = document.querySelector('#hrModal button[onclick^="printAllDepts"]').parentElement;
-  [["📊 Зведений табель (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll]].forEach(([t, f]) => {
+  [["📊 Зведений табель (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll], ["🧮 Норми відпусток", normsAdmin]].forEach(([t, f]) => {
     const b = document.createElement("button"); b.className = "btn btn-outline btn-sm"; b.textContent = t; b.onclick = f; foot.append(b);
   });
 })();
