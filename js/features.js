@@ -19,19 +19,41 @@
 
   // ===== 1. Перевірка табеля =====
   function check() {
-    const y = state.year, m = state.month, rec = state.records[key()] || {}, max = getActiveMaxDay(y, m), out = [];
-    const list = a => a.slice(0, 8).join(", ") + (a.length > 8 ? "…" : "");
-    state.employees.forEach(e => {
-      const empty = [], novac = [];
-      for (let d = 1; d <= max; d++) {
-        if (isNonWorkingDay(y, m, d)) continue;
-        const c = (rec[e.id] || {})[d] || "", iso = `${y}-${pad(m + 1)}-${pad(d)}`;
-        if (!c) empty.push(d);
-        else if ((c === "В" || c === "ВД") && !(state.vacations || []).some(v => v.empId === e.id && v.from <= iso && v.to >= iso)) novac.push(d);
+    const y = +state.year, m = +state.month, rec = state.records[key()] || {};
+    const out = [], max = getActiveMaxDay(y, m);
+    const leave = new Set(["В", "Д", "ДО", "НА", "БЗ", "Н"]);
+    const work = [];
+    for (let d = 1; d <= max; d++) {
+      if (!isNonWorkingDay(y, m, d)) work.push([d, `${y}-${pad(m + 1)}-${pad(d)}`]);
+    }
+    const dates = days => {
+      const ranges = [];
+      for (const d of days) {
+        const last = ranges[ranges.length - 1];
+        if (last && last[1] + 1 === d) last[1] = d;
+        else ranges.push([d, d]);
       }
-      if (empty.length) out.push([short(e.name), "порожні робочі дні: " + list(empty)]);
-      if (novac.length) out.push([short(e.name), "відпустка в табелі без запису в графіку: " + list(novac)]);
-    });
+      return ranges.map(([a,b]) => (a === b ? "" : pad(a) + "–") + pad(b) + "." + pad(m + 1)).join(", ");
+    };
+    for (const e of state.employees) {
+      const plan = (state.vacations || []).filter(v => String(v.empId) === String(e.id));
+      const issues = new Map();
+      for (const [d, iso] of work) {
+        const actual = String(rec[e.id]?.[d] || "").trim();
+        const expected = [...new Set(plan.filter(v => v.from <= iso && iso <= v.to)
+          .map(v => String(v.code || "В").trim()))];
+        let reason = "";
+        if (expected.length > 1) reason = "у графіку різні коди на одну дату: " + expected.join(", ");
+        else if (expected.length && actual !== expected[0]) {
+          reason = "у графіку «" + expected[0] + "», у табелі " + (actual ? "«" + actual + "»" : "порожньо");
+        } else if (!expected.length && leave.has(actual)) reason = "відпустка «" + actual + "» у табелі без запису в графіку";
+        else if (!actual) reason = "порожні робочі дні";
+        if (!reason) continue;
+        if (!issues.has(reason)) issues.set(reason, []);
+        issues.get(reason).push(d);
+      }
+      issues.forEach((days, reason) => out.push([short(e.name), dates(days) + " — " + reason]));
+    }
     return out;
   }
   const issuesHtml = i => i.length ? `<ul>${i.map(x => `<li><b>${psEsc(x[0])}</b> — ${psEsc(x[1])}</li>`).join("")}</ul>` : "<p>✅ Зауважень немає.</p>";
