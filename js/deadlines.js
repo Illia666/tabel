@@ -4,7 +4,7 @@
  document.querySelector(".table-card").before(banner);
  let last="",version=0;
  async function refresh(force=false){
-   const id=state.currentDept, period=hrLabel(), key=id+period, token=getPin(id);
+   const id=state.currentDept, period=hrLabel(), key=reviewKey(), token=getPin(id);
    if(!force && last===key+token)return;
    last=key+token;
    const seq=++version,day=state.halfMode==="first_half"?15:new Date(state.year,state.month+1,0).getDate();
@@ -12,21 +12,26 @@
    const title="Строк подання за "+period+" — "+date+" до 12:00 (Київ)";
    banner.style.background="#e7eff9";banner.style.color="#123251";
    banner.textContent=title;
-   if(!cloudUrl()||!token)return;
+   if(currentReview?.key!==key) showReview(null);
+   if(!cloudUrl()||!token){
+     showReview(null,"Для перевірки статусу підключіть таблицю та введіть PIN підрозділу.");
+     return;
+   }
    try{
      const resp=await fetch(cloudUrl(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"dlStatus",periodLabel:period,deptId:id,pin:token})});
      const r=await resp.json();
-     if(seq!==version)return;
+     if(seq!==version || key!==reviewKey())return;
      if(r.status!=="ok")throw Error();
+     showReview(r.review, r.review ? "" : "Оновіть Google Apps Script для погодження табелів.");
      const late=["Прострочено","Із запізненням"].includes(r.timing);
      banner.style.background=late?"#ffebe5":r.sentAt?"#daf6ec":"#fff3ce";
      banner.style.color=late?"#972d18":r.sentAt?"#07594c":"#684500";
      banner.textContent=title+" · "+r.timing+(r.firstAt?" · Перше подання "+r.firstAt:r.sentAt?" · Останнє оновлення "+r.sentAt:late?" · Подання відкрите":"");
-   }catch{if(seq===version)banner.textContent=title+" · Статус не підтверджено";}
+   }catch{if(seq===version && key===reviewKey()){showReview(null);banner.textContent=title+" · Статус не підтверджено";}}
  }
  window.refreshDeadline=refresh;
  refresh();
- setInterval(()=>{if(!document.hidden)refresh(true)},300000);
+ setInterval(()=>{if(!document.hidden)refresh(true)},60000);
  window.addEventListener("focus",()=>refresh(true));
  if(LOCKED_DEPT)return;
  const b=document.createElement("button");

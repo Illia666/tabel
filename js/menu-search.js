@@ -8,7 +8,7 @@
     d.lastChild.append(...items); box.append(d);
   };
   menu("👥 Кадри", ["openEmpModal", "openVacModal", "openBonusModal"]);
-  menu("📤 Друк і файли", ["window.print", "downloadPdf", "exportToExcel", "openSheetLink"]);
+  menu("📤 Друк і файли", ["printApproved", "downloadPdf", "exportToExcel", "openSheetLink"]);
   menu("🔐 Керівництво", ["openHrModal", "openBonusHead"], "hr-only");
   document.addEventListener("click", e => box.querySelectorAll("details[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".mn button")) d.open = false; }));
   const card = document.querySelector(".table-card"), q = document.createElement("input");

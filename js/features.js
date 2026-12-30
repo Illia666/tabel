@@ -161,12 +161,14 @@
 
   // ===== 4. Зведений табель =====
   async function exportAll() {
-    const all = await loadAll(true), k = key(), n = getDaysInMonth(state.year, state.month);
+    let all;
+    try { all = await approvedDepartments(); } catch(e) { showToast(e.message); return; }
+    const k = key(), n = getActiveMaxDay(state.year, state.month);
     if (!all.length) { showToast("Немає даних підрозділів"); return; }
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet("Зведений табель"), codes = ["Р", "В", "ВД", "ТН", "К"];
     ws.addRow(["Підрозділ", "№", "ПІБ", ...Array.from({ length: n }, (_, i) => i + 1), ...codes.map(c => "К-сть " + c)]).font = { bold: true };
     all.forEach(d => d.data.employees.forEach((e, i) => {
-      const rec = (d.data.records[k] || {})[e.id] || {}, cnt = codes.map(c => Object.values(rec).filter(v => v === c).length);
+      const rec = (d.data.records[k] || {})[e.id] || {}, cnt = codes.map(c => Array.from({length:n}, (_,j) => rec[j+1]).filter(v => v === c).length);
       ws.addRow([d.name, i + 1, e.name, ...Array.from({ length: n }, (_, j) => rec[j + 1] || ""), ...cnt]);
     }));
     ws.columns.forEach((c, i) => { c.width = i === 0 ? 40 : i === 2 ? 45 : i === 1 ? 5 : 4.5; });
@@ -322,7 +324,7 @@
   }
 
   const foot = document.querySelector('#hrModal button[onclick^="printAllDepts"]').parentElement;
-  [["📊 Зведений табель (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll], ["🧮 Норми відпусток · перегляд", viewAllNorms]].forEach(([t, f]) => {
+  [["📊 Погоджені табелі (.xlsx)", exportAll], ["📅 Зведений графік відпусток", vacOverview], ["🔎 Пошук працівника", searchAll], ["🧮 Норми відпусток · перегляд", viewAllNorms]].forEach(([t, f]) => {
     const b = document.createElement("button"); b.className = "btn btn-outline btn-sm"; b.textContent = t; b.onclick = f; foot.append(b);
   });
 })();

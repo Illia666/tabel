@@ -1,0 +1,18 @@
+button:disabled {opacity:.52;cursor:not-allowed}
+#withdrawSheet[hidden] {display:none}
+#reviewBar {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:14px}
+#reviewStatus {flex:1 1 300px;font-weight:600}
+#reviewStatus[data-stage=returned] {color:#ad3919}
+#reviewStatus[data-stage=approved] {color:#076454}
+#reviewModal {width:96vw;max-width:1600px;max-height:94vh;border:none;border-radius:14px;padding:20px;color:#162e42}
+#reviewModal::backdrop {background:#10294199}
+#reviewModal textarea {width:100%;padding:10px;margin:12px 0;border:1px solid #abc;border-radius:6px}
+.reviewPaper {overflow:auto;max-height:60vh;font-size:13px;margin-bottom:14px}
+.reviewPaper table {border-collapse:collapse;margin:10px 0}
+.reviewPaper th,.reviewPaper td {border:1px solid #b4c4d0;padding:5px;text-align:center;min-width:24px}
+.reviewPaper th,.reviewPaper .ps-grey {background:#edf3f8}
+.reviewPaper .ps-name {min-width:210px;text-align:left;position:sticky;left:0;background:white}
+.reviewPaper .ps-v {writing-mode:vertical-rl}
+.reviewPaper .ps-grp {font-weight:700}
+.reviewPaper .pf-name,.reviewPaper .ps-fill {margin-left:8px}
+@media print {#reviewBar,#reviewModal {display:none!important}}
