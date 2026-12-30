@@ -102,64 +102,15 @@
     document.querySelector(".table-card").classList.toggle("is-locked", l);
   }
 
-  // ===== 7, 9. Виділення клітинок і панель кодів =====
-  let sel = new Set(), anchor = null, down = null, dragged = false, selMode = false;
-  const info = td => { const m = /toggleCell\('([^']+)', (\d+)\)/.exec(td.getAttribute("onclick") || ""); return m ? { emp: m[1], d: +m[2] } : null; };
-  const rows = () => [...$("tabelBody").querySelectorAll("tr")].filter(r => r.querySelector(".day-cell"));
-  const pos = td => { const r = td.parentElement; return [rows().indexOf(r), [...r.querySelectorAll(".day-cell")].indexOf(td)]; };
-  function paint() {
-    $("tabelBody").querySelectorAll(".day-cell").forEach(td => { const i = info(td); td.classList.toggle("sel", !!i && sel.has(i.emp + "|" + i.d)); });
-    pal.hidden = !sel.size && !selMode; $("fxCnt").textContent = sel.size ? "Виділено: " + sel.size : "";
-  }
-  function rect(a, b) {
-    const [r1, c1] = pos(a), [r2, c2] = pos(b), R = rows();
-    sel = new Set();
-    for (let r = Math.min(r1, r2); r <= Math.max(r1, r2); r++) {
-      const cs = R[r].querySelectorAll(".day-cell");
-      for (let c = Math.min(c1, c2); c <= Math.max(c1, c2); c++) { const i = info(cs[c]); if (i) sel.add(i.emp + "|" + i.d); }
-    }
-    paint();
-  }
-  function clearSel() { sel = new Set(); anchor = null; paint(); }
+  const info = td => td.dataset.emp ? {emp:td.dataset.emp,d:+td.dataset.day} : null;
+  const clearSel = () => window.gridClear?.();
+  window.gridFixed = isLocked;
   window.refreshSelectionLock = locked => {
-    if (locked) { down = null; selMode = false; clearSel(); }
+    if(locked) clearSel();
     refreshLock();
   };
-  function applyCode(code) {
-    if (editBlocked()) return;
-    if (isLocked()) { showToast("🔒 Табель зафіксовано"); return; }
-    if (!sel.size) return;
-    const k = key(), max = getActiveMaxDay(state.year, state.month);
-    sel.forEach(s => { const [e, d] = s.split("|"); if (+d > protectedDays() && +d <= max && state.records[k] && state.records[k][e]) state.records[k][e][+d] = code; });
-    saveState(); renderAll(); paint();
-  }
-  const pal = document.createElement("div"); pal.className = "fx-pal"; pal.hidden = true;
-  pal.innerHTML = '<span id="fxCnt"></span>' + ["Р", "В", "ВД", "ТН", "К"].map(c => `<button class="btn btn-outline btn-sm" data-c="${c}">${c}</button>`).join("") +
-    '<button class="btn btn-outline btn-sm" data-c="">Очистити</button><button class="btn btn-outline btn-sm" id="fxMode" title="Вмикає виділення дотиком: торкніться початку й кінця діапазону">▭ Діапазон</button><button class="btn btn-outline btn-sm" id="fxOff">✕</button>';
-  document.body.append(pal);
-  pal.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) applyCode(b.dataset.c); });
-  $("fxOff").onclick = clearSel;
-  $("fxMode").onclick = () => { selMode = !selMode; $("fxMode").classList.toggle("btn-primary", selMode); paint(); };
-  $("tabelBody").addEventListener("mousedown", e => { const td = e.target.closest(".day-cell"); down = td && !td.classList.contains("review-locked") && e.button === 0 ? td : null; dragged = false; });
-  $("tabelBody").addEventListener("mouseover", e => { const td = e.target.closest(".day-cell"); if (e.buttons === 1 && down && td && td !== down) { dragged = true; rect(down, td); } });
-  document.addEventListener("mouseup", () => { if (dragged) setTimeout(() => { dragged = false; }, 0); });
-  const origToggle = window.toggleCell;
-  window.toggleCell = function (emp, d) {
-    if (editBlocked(d)) return;
-    if (isLocked()) { showToast("🔒 Табель зафіксовано. Натисніть «Розблокувати», щоб змінити"); return; }
-    if (dragged) return;
-    if (selMode && down) { if (!anchor) anchor = down; rect(anchor, down); return; }
-    origToggle(emp, d);
-  };
-  document.addEventListener("keydown", e => {
-    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || !sel.size) return;
-    const map = { "р": "Р", "в": "В", "д": "ВД", "т": "ТН", "к": "К", "Delete": "", "Backspace": "" };
-    if (e.key === "Escape") clearSel();
-    else if (e.key.toLowerCase() in map || e.key in map) { e.preventDefault(); applyCode(map[e.key] !== undefined ? map[e.key] : map[e.key.toLowerCase()]); }
-  });
-  new MutationObserver(() => { paint(); refreshLock(); check(); }).observe($("tabelBody"), { childList: true });
+  new MutationObserver(() => { refreshLock(); check(); }).observe($("tabelBody"), {childList:true});
   refreshLock();
-
   check();
   // ===== Спільне завантаження всіх підрозділів =====
   let cache = null, cacheAt = 0;

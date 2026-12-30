@@ -68,6 +68,10 @@ function showReview(info, message) {
   if (info) knownLocks = {dept:state.currentDept,url:cloudUrl(),days:info.locks};
   currentReview = info && {...info, key: reviewKey()};
   const stage = info?.stage;
+  if(previous?.key===currentReview?.key && previous?.version && previous.version===info?.version &&
+     previous.stage!==stage && ["approved","returned","revoked"].includes(stage)){
+    showToast(getDept(state.currentDept).short+" · "+hrLabel()+" · "+stageNames[stage]);
+  }
   if (previous?.frozen && !info?.frozen) {
     refreshFormFromState();
     document.getElementById("fillDateInput").value = state.fillDate;
@@ -76,6 +80,8 @@ function showReview(info, message) {
   updateEditControls();
   document.querySelectorAll("[data-withdraw]").forEach(b => b.hidden = !canWithdraw(stage));
   document.querySelectorAll("[data-approved]").forEach(b => b.disabled = stage !== "approved");
+  document.getElementById("submitSheet").textContent = ["returned","revoked","withdrawn"].includes(stage) ? "Подати повторно" : "Подати табель";
+  window.paintFeedback?.();
   const label = document.getElementById("reviewStatus");
   label.dataset.stage = stage || "";
   label.textContent = message || [
@@ -113,7 +119,7 @@ async function withdrawSheet() {
 // Дані для файлів беруться виключно з серверної копії.
 function reportData(id,s) {
   const key = getPeriodKey(s.year,s.month);
-  return {...s,currentDept:id,records:{[key]:s.records},notes:{[key]:s.notes}};
+  return {...s,currentDept:id,records:{[key]:s.records},notes:{[key]:s.notes},hours:{[key]:s.hours||{}}};
 }
 async function approvedReport() {
   const key = reviewKey(), id = state.currentDept;
@@ -139,46 +145,171 @@ async function approvedDepartments() {
   return result;
 }
 
-async function reviewSheet(id) {
-  const period = hrLabel();
+const feedback=document.createElement("div");
+feedback.id="gridFeedback";
+document.getElementById("reviewBar").after(feedback);
+window.paintFeedback=()=>{
+  feedback.replaceChildren();
+  const info=activeReview();
+  const cells=Array.from(document.querySelectorAll("#tabelBody .day-cell"));
+  for(const td of cells) {
+    if(td.classList.contains("cell-remark")) td.title=td.dataset.oldHint||"";
+    td.classList.remove("cell-remark");
+  }
+  if(info?.stage!=="returned")return;
+  for(const c of info.comments||[]){
+    const td=cells.find(x=>x.dataset.emp===c.id && +x.dataset.day===c.day);
+    const emp=state.employees.find(e=>e.id===c.id);
+    if(td){
+      td.classList.add("cell-remark");td.dataset.oldHint=td.title;
+      td.title="Кадри · "+c.text;
+    }
+    const b=document.createElement("button");
+    b.className="btn btn-sm";
+    b.textContent=(emp?.name.split(",")[0]||"Працівник")+" · "+c.day+" число — "+c.text;
+    b.onclick=()=>{
+      if(!td)return;
+      const search=document.getElementById("empSearch");
+      search.value="";search.dispatchEvent(new Event("input"));
+      td.scrollIntoView({block:"center",inline:"center"});td.focus({preventScroll:true});
+    };
+    feedback.append(b);
+  }
+};
+function reviewDay(s,id,d){
+  const code=s.records[id]?.[d]||"";
+  const hours=workedHours(code,s.hours?.[id]?.[d]);
+  return [code||"—",hourCodes.includes(code)?hours+" год":"",s.notes[id]?.[d]||"",s.holidays.includes(d)?"свято":""].filter(Boolean).join(" · ");
+}
+async function reviewSheet(id,archive=false) {
+  const period=hrLabel();
   let r;
-  try { r = await sheetRequest("tsReview",id,period); }
-  catch(e) { alert(e.message); return; }
-  const dialog = document.createElement("dialog");
-  dialog.id = "reviewModal";
-  const pending = r.review.stage === "pending";
-  dialog.innerHTML = '<h3></h3><div class="reviewPaper"><div id="reviewSheetPage"></div></div>' +
-    (pending ? '<textarea maxlength="1000" required placeholder="Причина повернення на доопрацювання" aria-label="Причина повернення"></textarea>' +
-    '<button class="btn btn-success" data-action="tsApprove">Погодити</button> <button class="btn btn-outline" data-action="tsReturn">На доопрацювання</button> ' :
-    '<button class="btn btn-outline" data-action="tsRevoke">Скасувати погодження</button> ') +
-    '<button class="btn btn-outline" data-close>Закрити</button>';
-  dialog.querySelector("h3").textContent = stageNames[r.review.stage] + " · " + period + " · " + r.review.submitted;
-  dialog.querySelector("#reviewSheetPage").innerHTML = reportHtml(reportData(id,r.snapshot),true);
-  dialog.querySelector("[data-close]").onclick = () => dialog.close();
-  const paper = dialog.querySelector(".reviewPaper");
-  const page = dialog.querySelector("#reviewSheetPage");
-  const fit = new ResizeObserver(() => {
-    page.style.zoom = Math.max(1, (paper.clientWidth - 24) / (297 * 96 / 25.4));
-  });
+  try { r=await sheetRequest(archive?"tsVersion":"tsReview",id,period); }
+  catch(e){alert(e.message);return;}
+  if(!r.versions)return alert("Оновіть Google Apps Script для роботи з версіями.");
+  const dialog=document.createElement("dialog");
+  dialog.id="reviewModal";
+  const pending=!archive && r.review.stage==="pending";
+  const comments=[];
+  dialog.innerHTML='<h3></h3><div class="version-tools"><select aria-label="Версія табеля"></select><span></span></div>'+
+    '<div class="reviewPaper"><div id="reviewSheetPage"></div></div><div class="version-detail"></div>'+
+    '<div class="reviewActions">'+(archive?"":pending?'<textarea maxlength="1000" placeholder="Загальне зауваження або натисніть на клітинку табеля" aria-label="Причина повернення"></textarea>'+
+    '<button class="btn btn-success" data-action="tsApprove">Погодити</button> <button class="btn btn-outline" data-action="tsReturn">На доопрацювання</button> ':
+    '<button class="btn btn-outline" data-action="tsRevoke">Скасувати погодження</button> ')+
+    '</div><button class="btn btn-outline" data-close>Закрити</button>';
+  const q=selector=>dialog.querySelector(selector);
+  const paper=q(".reviewPaper"), page=q("#reviewSheetPage"), detail=q(".version-detail"), select=q("select");
+  const latest=r.review.version;
+  for(const v of [...r.versions].reverse()){
+    select.add(new Option("№"+v.number+" · "+v.submitted+" · "+stageNames[v.stage],v.version));
+  }
+  function showVersion(v){
+    const s=v.snapshot, prev=v.previous;
+    const actionable=!archive && v.review.version===latest;
+    q(".reviewActions").hidden=!actionable;
+    q("h3").textContent=(archive?"Архів · ":"")+getDept(id).short+" · "+period+" · "+stageNames[v.review.stage];
+    const items=actionable && pending?comments:v.review.comments||[];
+    page.innerHTML=reportHtml(reportData(id,s),true);
+    const max=s.halfMode==="first_half"?15:getDaysInMonth(s.year,s.month);
+    const differences=[];
+    const targets=[];
+    const prevPeople=new Map((prev?.employees||[]).map(e=>[e.id,e]));
+    const changes=[];
+    if(prev){
+      for(const e of prev.employees)if(!s.employees.some(n=>n.id===e.id))changes.push("Вилучено · "+e.name);
+      for(const field of ["fillDate","signerHead","signerHr"])if(prev[field]!==s[field])
+        changes.push(({fillDate:"Дата",signerHead:"Керівник",signerHr:"Кадри"})[field]+" · "+prev[field]+" → "+s[field]);
+    }
+    const hourList=[];
+    if(!s.hours)changes.push("Години для цієї архівної копії розраховано за стандартним графіком.");
+    page.querySelectorAll("tr.ps-emp").forEach((tr,i)=>{
+      const emp=s.employees[i], old=prevPeople.get(emp.id), name=emp.name.split(",")[0];
+      const rec=s.records[emp.id]||{};
+      const sum=totalHours(rec,s.hours?.[emp.id],max);
+      hourList.push(name+" · "+sum+" год");
+      tr.cells[2].title=sum+" год";
+      if(prev && !old)changes.push("Додано · "+emp.name);
+      if(old && ["name","dept","tabNo","num"].some(k=>String(emp[k])!==String(old[k])))changes.push("Змінено дані · "+emp.name);
+      for(let day=1;day<=max;day++){
+        const td=tr.cells[day+2], value=reviewDay(s,emp.id,day);
+        const previous=old?reviewDay(prev,emp.id,day):"";
+        const description=name+", "+day+" число · "+(old && previous!==value?previous+" → ":"")+value;
+        targets.push({td,id:emp.id,day,description});
+        if(prev && (!old || previous!==value)){
+          td.classList.add("cell-change");
+          differences.push({td,description});
+        }
+        if(pending && actionable){
+          td.dataset.reviewDay=day;
+          td.onclick=()=>{
+            const i=items.findIndex(c=>c.id===emp.id && c.day===day);
+            const text=prompt(description+"\nЗауваження кадрів (до 500 символів). Порожній текст видаляє зауваження.",items[i]?.text||"");
+            if(text===null)return;
+            if(text.trim().length>500)return alert("Максимум 500 символів");
+            if(i>=0)items.splice(i,1);
+            if(text.trim())items.push({id:emp.id,day,text:text.trim()});
+            annotate();
+          };
+        }
+      }
+    });
+    q(".version-tools span").textContent=[prev?"Змінено клітинок · "+differences.length+" (жовті)":"Перше подання",actionable&&pending?"Клік по дню — зауваження кадрів":""].filter(Boolean).join(" · ");
+    function annotate(){
+      detail.replaceChildren();
+      const line=(text,td)=>{
+        const el=document.createElement(td?"button":"p");el.textContent=text;
+        if(td)el.onclick=()=>td.scrollIntoView({block:"center",inline:"center"});
+        detail.append(el);
+      };
+      if(v.review.reason)line(v.review.reason);
+      for(const t of targets){
+        const note=items.find(c=>c.id===t.id && c.day===t.day);
+        t.td.classList.toggle("cell-remark",!!note);
+        t.td.title=t.description+(note?" · Кадри: "+note.text:"");
+        if(note)line(t.description+" — "+note.text,t.td);
+      }
+      changes.forEach(c=>line(c));
+      differences.forEach(c=>{
+        line(c.description,c.td);
+        detail.lastChild.className="comparison";
+      });
+      const summary=document.createElement("details");
+      summary.innerHTML="<summary>Години за працівниками</summary>";
+      const list=document.createElement("p");list.textContent=hourList.join("\n");summary.append(list);detail.append(summary);
+    }
+    annotate();paper.scrollTop=0;
+  }
+  select.onchange=async()=>{
+    select.disabled=true;
+    try{
+      const v=select.value===latest?r:await sheetRequest("tsVersion",id,period,{version:select.value});
+      showVersion(v);
+    }catch(e){alert(e.message);select.value=latest;showVersion(r);}
+    finally{select.disabled=false;}
+  };
+  showVersion(r);
+  q("[data-close]").onclick=()=>dialog.close();
+  const fit=new ResizeObserver(()=>{page.style.zoom=Math.max(1,(paper.clientWidth-24)/(297*96/25.4));});
   fit.observe(paper);
-  dialog.onclose = () => { fit.disconnect(); dialog.remove(); };
-  dialog.querySelectorAll("[data-action]").forEach(button => button.onclick = async () => {
-    const action = button.dataset.action, reason = dialog.querySelector("textarea")?.value.trim() || "";
-    if (action === "tsReturn" && !reason) { dialog.querySelector("textarea").value = ""; dialog.querySelector("textarea").reportValidity(); return; }
-    if (action === "tsRevoke" && !confirm("Скасувати погодження за " + period + "? Табель повернеться на доопрацювання. Друк і завантаження заблокуються, а Google Таблиця позначить копію як скасовану.")) return;
-    if (action === "tsApprove" && !confirm("Погодити табель і записати його в Google Таблицю?")) return;
-    dialog.querySelectorAll("button").forEach(b => b.disabled = true);
-    dialog.oncancel = e => e.preventDefault();
-    try {
-      await sheetRequest(action,id,period,{version:r.review.version,reason});
+  dialog.onclose=()=>{fit.disconnect();dialog.remove();};
+  dialog.querySelectorAll("[data-action]").forEach(button=>button.onclick=async()=>{
+    if(select.disabled || select.value!==latest)return;
+    const action=button.dataset.action,reason=q("textarea")?.value.trim()||"";
+    if(action==="tsReturn" && !reason && !comments.length){q("textarea").focus();return alert("Залиште зауваження в клітинці або вкажіть причину повернення.");}
+    if(action==="tsRevoke" && !confirm("Скасувати погодження за "+period+" і повернути на доопрацювання?"))return;
+    if(action==="tsApprove" && !confirm((comments.length||reason?"Зауваження не буде надіслано. ":"")+"Погодити табель і записати його в Google Таблицю?"))return;
+    dialog.querySelectorAll("button,select,textarea").forEach(b=>b.disabled=true);
+    dialog.oncancel=e=>e.preventDefault();
+    try{
+      const result=await sheetRequest(action,id,period,{version:latest,reason,comments});
       dialog.close();
-      showToast(action === "tsApprove" ? "Погоджено й записано в Google Таблицю" : action === "tsRevoke" ? "Погодження скасовано" : "Повернуто на доопрацювання");
-    } catch(e) {
-      alert(e.message);
-      dialog.oncancel = null;
-      dialog.querySelectorAll("button").forEach(b => b.disabled = false);
-    } finally { window.refreshDeadline(true); loadHr(); }
+      const message=action==="tsApprove"?"Погоджено й записано в Google Таблицю":action==="tsRevoke"?"Погодження скасовано":"Повернуто на доопрацювання";
+      if(result.notice==="failed")alert(message+". Лист не надіслано. Перевірте дозвіл на пошту та ліміт листів.");
+      else showToast(message+(result.notice==="sent"?" · Лист надіслано":" · Листи вимкнено"));
+    }catch(e){
+      alert(e.message);dialog.oncancel=null;
+      dialog.querySelectorAll("button,select,textarea").forEach(b=>b.disabled=false);
+    }finally{window.refreshDeadline(true);if(!archive)loadHr();}
   });
-  document.body.append(dialog);
-  dialog.showModal();
+  document.body.append(dialog);dialog.showModal();
 }

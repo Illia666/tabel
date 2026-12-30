@@ -64,6 +64,11 @@ Object.assign(ctx,{
 function post(body){return ctx.doPost({postData:{contents:JSON.stringify(body)}});}
 module.exports={post,synced};
 if(require.main===module){
+  const mail=[];
+  ctx.MailApp={getRemainingDailyQuota:()=>10,sendEmail:(...args)=>mail.push(args)};
+  props.DLperson_d08=JSON.stringify({name:"Tester",enabled:true,email:"tester@example.invalid"});
+  assert.equal(ctx.notifyDecision_(ctx.findDept("d08"),"грудень 2026","approved"),"off");
+  props.DLdecisions="1";
   const snapshot={month:11,year:2026,halfMode:"full",employees:[{id:"a",name:"Test"}],records:{a:{1:"Р",2:"В"}},holidays:[],notes:{a:{1:"x".repeat(41000),2:"x".repeat(41000)}},signerHead:"A"};
   const request=(action,extra={})=>post({deptId:"d08",pin:"d08",periodLabel:"грудень 2026",action,...extra});
   const hr={pin:"d10"}, submit=()=>request("tsSubmit",{snapshot}), info=()=>request("dlStatus").review;
@@ -78,6 +83,7 @@ if(require.main===module){
   assert.equal(submit().status,"error");
   const old=info().version;
   assert.equal(save(modified).status,"locked");
+  assert.equal(save({...draft,hours:{"2026-12":{a:{1:5}}}},"січень 2027").status,"locked");
   assert.equal(save(modified,"січень 2027").status,"locked");
   assert.equal(save({...draft,notes:{"2026-12":{a:{1:"note"}}}},"січень 2027").status,"locked");
   assert.equal(save({...draft,holidays:{"2026-12":[5]}},"січень 2027").status,"locked");
@@ -89,12 +95,29 @@ if(require.main===module){
   assert.equal(request("tsWithdraw",{version:old}).status,"ok");
   assert.equal(submit().status,"ok");
   assert.equal(request("tsApprove",{...hr,version:old}).status,"error");
-  assert.equal(request("tsReturn",{...hr,version:info().version,reason:"fix"}).status,"ok");
+  const returned=info().version;
+  const comments=[{id:"a",day:1,text:"Перевірте години"}];
+  assert.equal(request("tsReturn",{...hr,version:returned,comments:[{id:"bad",day:1,text:"x"}]}).status,"error");
+  assert.equal(request("tsReturn",{...hr,version:returned,comments,reason:"fix"}).notice,"sent");
+  assert.equal(info().comments[0].text,comments[0].text);
+  assert.equal(mail.length,1);
+  assert.equal(mail[0][0],"tester@example.invalid");
+  assert(!mail[0][2].includes(comments[0].text));
+  snapshot.hours={a:{1:6.5,2:4}};
   assert.equal(info().reason,"fix");
   assert.equal(save(modified).status,"ok");
   assert.equal(save(draft).status,"ok");
   assert.equal(request("tsExport").status,"error");
   assert.equal(submit().status,"ok");
+  const archive=request("tsVersion",{version:returned});
+  assert.equal(archive.versions.length,3);
+  assert.equal(archive.snapshot.hours.a[1],8);
+  assert.equal(archive.review.comments[0].text,comments[0].text);
+  assert.equal(request("tsVersion",{version:returned,deptId:"d01",pin:"d01"}).status,"error");
+  const compare=request("tsReview",hr);
+  assert.equal(compare.previous.hours.a[1],8);
+  assert.equal(compare.snapshot.hours.a[1],6.5);
+  assert.equal(compare.snapshot.hours.a[2],0);
   const approval={...hr,version:info().version,snapshot:{}};
   ctx.fail=true;
   assert.equal(request("tsApprove",approval).status,"error");
@@ -109,6 +132,10 @@ if(require.main===module){
   assert.equal(totals.review.stage,"approved");
   assert.equal(request("tsApprove",approval).status,"error");
   assert.equal(synced.length,1);
+  assert.equal(mail.length,2);
+  assert.equal(decision.notice,"sent");
+  assert.equal(sheets[ctx.findDept("d08").sheetName].getRange(17,45).getValues()[0][0],6.5);
+  ctx.MailApp.getRemainingDailyQuota=()=>0;
   assert.equal(save(modified).status,"locked");
   assert.equal(synced[0].notes.a[2],snapshot.notes.a[2]);
   assert.equal(request("tsExport").snapshot.signerHead,"A");
@@ -121,7 +148,7 @@ if(require.main===module){
   assert.equal(request("tsSubmit",{...half,snapshot}).status,"ok");
   const pending=request("tsReview",{...half,...hr});
   assert.equal(pending.snapshot.records.a[16],undefined);
-  assert.equal(request("tsApprove",{...half,...hr,version:pending.review.version}).status,"ok");
+  assert.equal(request("tsApprove",{...half,...hr,version:pending.review.version}).notice,"failed");
   assert.equal(request("overview",{...half,...hr}).rows.find(r=>r.id==="d08").worked,1);
   assert.equal(request("tsExport").snapshot.halfMode,"full");
   assert.equal(request("tsRevoke",{version:approval.version}).status,"pin");

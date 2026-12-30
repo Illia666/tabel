@@ -62,14 +62,15 @@
     #dlAdmin td:first-child{min-width:195px}
    </style><form class="modal"><h3>Строки подання та нагадування</h3>
     <p>Перша половина — 15 числа до 12:00. Повний місяць — останнього календарного дня до 12:00 за Києвом. Запізнілі табелі приймаються.</p>
-    <div class="dlrow"><label><input type="checkbox" name="active"> Увімкнути розсилку</label><label>Пошта кадрів<input type="email" name="hr"></label>
+    <div class="dlrow"><label><input type="checkbox" name="active"> Нагадування про строки</label><label>Пошта кадрів<input type="email" name="hr"></label>
     <label>Додаткові вихідні через кому<input name="holidays" placeholder="РРРР-ММ-ДД"></label></div>
+    <label><input type="checkbox" name="decisions"> Сповіщати позначені підрозділи про погодження та повернення на доопрацювання</label>
     <small>Нагадування о 09:00 за 3 дні, за день і в день подання, а також о 10:00. Після 12:00 — відповідальному й кадрам. Наступного робочого дня о 09:00 — керівнику. Без адреси копія не надсилається.</small>
     <p id="dlInfo"></p>
     <div style="max-height:43vh;overflow:auto"><table class="hr-tbl"><thead><tr><th>Підрозділ</th><th>ПІБ відповідального</th><th>Email відповідального</th><th>Email керівника</th><th>Листи</th></tr></thead><tbody></tbody></table></div>
     <div class="dlrow"><button type="submit" class="btn btn-success">Зберегти</button><button type="button" class="btn btn-outline">Закрити</button><span role="status"></span></div></form>`;
    const form=modal.querySelector("form"), f=form.elements,msg=modal.querySelector('[role="status"]');
-   f.active.checked=cfg.active;f.hr.value=cfg.hr;f.holidays.value=cfg.holidays;
+   f.decisions.checked=!!cfg.decisions;f.active.checked=cfg.active;f.hr.value=cfg.hr;f.holidays.value=cfg.holidays;
    modal.querySelector("#dlInfo").textContent=cfg.installed?"Остання перевірка: "+(cfg.last||"очікується"):"Для автоматичних листів запустіть installTimesheetReminders у Apps Script.";
    const rows=DEPARTMENTS.map(d=>{
      const tr=modal.querySelector("tbody").insertRow();tr.insertCell().textContent=d.name;
@@ -90,7 +91,7 @@
      const contacts={};
      rows.forEach(([id,c])=>contacts[id]={name:c.name.value.trim(),email:c.email.value.trim(),lead:c.lead.value.trim(),enabled:c.enabled.checked});
      if(f.active.checked&&!cfg.active&&!confirm("Увімкнути автоматичні листи для позначених підрозділів?"))return;
-     const payload={action:"dlSave",contacts,site:location.origin+location.pathname,version:cfg.version,hr:f.hr.value.trim(),holidays:f.holidays.value,active:f.active.checked};
+     const payload={action:"dlSave",decisions:f.decisions.checked,contacts,site:location.origin+location.pathname,version:cfg.version,hr:f.hr.value.trim(),holidays:f.holidays.value,active:f.active.checked};
      Array.from(f).forEach(x=>x.disabled=true);msg.textContent="Збереження…";
      try{const r=await serverCall(payload);if(r.status!=="ok")throw Error(r.message||"Перевірте налаштування");
        cfg=r;dirty=false;msg.textContent="Збережено";

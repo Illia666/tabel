@@ -168,7 +168,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       const y = d.getFullYear(), m = d.getMonth(), day = d.getDate(), key = getPeriodKey(y, m);
       const rec = state.records[key] && state.records[key][old.empId];
       if (!rec || rec[day] !== old.code) continue;
-      rec[day] = "Р";
+      putCode(key,old.empId,day,"Р");
       if (old.note && state.notes[key]?.[old.empId]?.[day]===old.note) delete state.notes[key][old.empId][day];
       months.set(key, [y, m]);
     }
@@ -203,7 +203,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
       if(!state.records[key]||isNonWorkingDay(y,m,day))continue;
       const cells=state.records[key][updated.empId] ||= {};
       if(cells[day]&&cells[day]!=="Р"&&cells[day]!==updated.code)continue;
-      cells[day]=updated.code;
+      putCode(key,updated.empId,day,updated.code);
       if(updated.note){const notes=state.notes[key] ||= {}; (notes[updated.empId] ||= {})[day]=updated.note;}
     }
     saveState(); renderAll(); window.renderVacList(); stop();
