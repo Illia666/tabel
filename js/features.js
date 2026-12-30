@@ -81,12 +81,21 @@
   $("empSearch").before(bar);
   $("fxCheck").onclick = () => dlg("Перевірка табеля", issuesHtml(check()));
   $("fxLock").onclick = () => {
+    if (editBlocked()) return;
     const was = isLocked();
     if (was && !confirm("Зняти фіксацію й дозволити зміни в табелі?")) return;
     try { was ? localStorage.removeItem(lockKey()) : localStorage.setItem(lockKey(), "1"); } catch (e) {}
     refreshLock(); clearSel();
   };
   function refreshLock() {
+    const auto = window.sheetReadOnly?.();
+    $("fxLock").disabled = !!auto;
+    if (auto) {
+      $("fxLock").textContent = "🔒 Лише перегляд";
+      $("fxState").textContent = "";
+      document.querySelector(".table-card").classList.add("is-locked");
+      return;
+    }
     const l = isLocked();
     $("fxLock").textContent = l ? "🔓 Розблокувати" : "🔒 Зафіксувати табель";
     $("fxState").textContent = l ? "Табель зафіксовано — змінювати не можна" : "";
@@ -112,11 +121,16 @@
     paint();
   }
   function clearSel() { sel = new Set(); anchor = null; paint(); }
+  window.refreshSelectionLock = locked => {
+    if (locked) { down = null; selMode = false; clearSel(); }
+    refreshLock();
+  };
   function applyCode(code) {
+    if (editBlocked()) return;
     if (isLocked()) { showToast("🔒 Табель зафіксовано"); return; }
     if (!sel.size) return;
     const k = key(), max = getActiveMaxDay(state.year, state.month);
-    sel.forEach(s => { const [e, d] = s.split("|"); if (+d <= max && state.records[k] && state.records[k][e]) state.records[k][e][+d] = code; });
+    sel.forEach(s => { const [e, d] = s.split("|"); if (+d > protectedDays() && +d <= max && state.records[k] && state.records[k][e]) state.records[k][e][+d] = code; });
     saveState(); renderAll(); paint();
   }
   const pal = document.createElement("div"); pal.className = "fx-pal"; pal.hidden = true;
@@ -126,11 +140,12 @@
   pal.addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) applyCode(b.dataset.c); });
   $("fxOff").onclick = clearSel;
   $("fxMode").onclick = () => { selMode = !selMode; $("fxMode").classList.toggle("btn-primary", selMode); paint(); };
-  $("tabelBody").addEventListener("mousedown", e => { const td = e.target.closest(".day-cell"); down = td && e.button === 0 ? td : null; dragged = false; });
+  $("tabelBody").addEventListener("mousedown", e => { const td = e.target.closest(".day-cell"); down = td && !td.classList.contains("review-locked") && e.button === 0 ? td : null; dragged = false; });
   $("tabelBody").addEventListener("mouseover", e => { const td = e.target.closest(".day-cell"); if (e.buttons === 1 && down && td && td !== down) { dragged = true; rect(down, td); } });
   document.addEventListener("mouseup", () => { if (dragged) setTimeout(() => { dragged = false; }, 0); });
   const origToggle = window.toggleCell;
   window.toggleCell = function (emp, d) {
+    if (editBlocked(d)) return;
     if (isLocked()) { showToast("🔒 Табель зафіксовано. Натисніть «Розблокувати», щоб змінити"); return; }
     if (dragged) return;
     if (selMode && down) { if (!anchor) anchor = down; rect(anchor, down); return; }

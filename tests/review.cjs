@@ -8,14 +8,18 @@ const ss = {
   getSheets:()=>Object.values(sheets),
   getSheetByName:name=>sheets[name],
   insertSheet(name){
-    const rows = [], hidden = [];
+    const rows = [], hidden = [], hiddenColumns = [];
     // Formatting methods are chainable. Keep real values and verify range sizes.
     const chain = obj => new Proxy(obj,{get(target,key,proxy){
       return key in target ? target[key] : () => proxy;
     }});
     return sheets[name] = chain({
+      getDataRange:()=>({getValues:()=>rows}),
       appendRow:r=>rows.push(r),getLastRow:()=>rows.length,
       getLastColumn:()=>Math.max(0,...Array.from(rows,r=>r?.length||0)),
+      hideColumns(i){hiddenColumns[i]=true;},
+      showColumns(i){hiddenColumns[i]=false;},
+      isColumnHiddenByUser(i){return !!hiddenColumns[i];},
       hideRows(first,n){for(let i=first;i<first+n;i++) hidden[i-1]=true;},
       showRows(first,n){for(let i=first;i<first+n;i++) hidden[i-1]=false;},
       isRowHiddenByUser(i){return !!hidden[i-1];},
@@ -63,11 +67,23 @@ if(require.main===module){
   const snapshot={month:11,year:2026,halfMode:"full",employees:[{id:"a",name:"Test"}],records:{a:{1:"Р",2:"В"}},holidays:[],notes:{a:{1:"x".repeat(41000),2:"x".repeat(41000)}},signerHead:"A"};
   const request=(action,extra={})=>post({deptId:"d08",pin:"d08",periodLabel:"грудень 2026",action,...extra});
   const hr={pin:"d10"}, submit=()=>request("tsSubmit",{snapshot}), info=()=>request("dlStatus").review;
+  const draft={employees:snapshot.employees,records:{"2026-12":snapshot.records},notes:{},holidays:{},signerHead:"A"};
+  const save=(deptData,periodLabel="грудень 2026")=>request("save",{deptData,periodLabel,force:true});
+  assert.equal(save(draft).status,"ok");
+  const modified=structuredClone(draft);
+  modified.records["2026-12"].a[1]="ВД";
   assert.equal(request("sync").status,"error");
   assert.equal(request("tsExport").status,"error");
   assert.equal(submit().status,"ok");
   assert.equal(submit().status,"error");
   const old=info().version;
+  assert.equal(save(modified).status,"locked");
+  assert.equal(save(modified,"січень 2027").status,"locked");
+  assert.equal(save({...draft,notes:{"2026-12":{a:{1:"note"}}}},"січень 2027").status,"locked");
+  assert.equal(save({...draft,holidays:{"2026-12":[5]}},"січень 2027").status,"locked");
+  assert.equal(save({...draft,records:{...draft.records,"2027-01":{a:{1:"ВД"}}}},"січень 2027").status,"ok");
+  assert.equal(save({...draft,signerHead:"B"}).status,"locked");
+  assert.equal(request("dlStatus").locks["2026-12"],31);
   assert.equal(request("tsApprove",{version:old}).status,"pin");
   assert.equal(request("tsExport").status,"error");
   assert.equal(request("tsWithdraw",{version:old}).status,"ok");
@@ -75,6 +91,8 @@ if(require.main===module){
   assert.equal(request("tsApprove",{...hr,version:old}).status,"error");
   assert.equal(request("tsReturn",{...hr,version:info().version,reason:"fix"}).status,"ok");
   assert.equal(info().reason,"fix");
+  assert.equal(save(modified).status,"ok");
+  assert.equal(save(draft).status,"ok");
   assert.equal(request("tsExport").status,"error");
   assert.equal(submit().status,"ok");
   const approval={...hr,version:info().version,snapshot:{}};
@@ -91,6 +109,7 @@ if(require.main===module){
   assert.equal(totals.review.stage,"approved");
   assert.equal(request("tsApprove",approval).status,"error");
   assert.equal(synced.length,1);
+  assert.equal(save(modified).status,"locked");
   assert.equal(synced[0].notes.a[2],snapshot.notes.a[2]);
   assert.equal(request("tsExport").snapshot.signerHead,"A");
   assert.equal(request("tsWithdraw",approval).status,"error");
@@ -115,6 +134,11 @@ if(require.main===module){
   assert(!report.isRowHiddenByUser(report.getLastRow()));
   report.showRows(1,report.getLastRow());
   assert.equal(info().stage,"revoked");
+  assert.equal(request("dlStatus").locks["2026-12"],15);
+  assert.equal(save(modified).status,"locked");
+  const second=structuredClone(draft);
+  second.records["2026-12"].a[16]="ВД";
+  assert.equal(save(second).status,"ok");
   assert(report.isRowHiddenByUser(17));
   assert.equal(request("tsExport").status,"error");
   assert.equal(request("tsRevoke",approval).status,"error");
@@ -124,7 +148,22 @@ if(require.main===module){
   assert.match(sheets[ctx.findDept("d08").sheetName].getRange(5,1).getValues()[0][0],/СКАСОВАНО/);
   assert.equal(request("tsWithdraw",{version:old}).status,"error");
   assert.equal(request("tsWithdraw",{version:approval.version}).status,"ok");
-  assert.equal(info().stage,"withdrawn");
+  const summary=sheets["Зведення"], totalsSheet=sheets["Сумарний"];
+  const halfStart=report.getRange(1,1,report.getLastRow(),1).getValues().findIndex(r=>r[0]==="#2026-12-1")+1;
+  assert(halfStart>17);
+  for(const row of [1,5,17]) assert(report.isRowHiddenByUser(row));
+  assert(!report.isRowHiddenByUser(halfStart));
+  assert(totalsSheet.isRowHiddenByUser(2));
+  assert(!totalsSheet.isRowHiddenByUser(3));
+  assert(summary.isColumnHiddenByUser(3));
+  assert(!summary.isColumnHiddenByUser(4));
+  report.showRows(5,1);
+  assert.equal(request("dlStatus",{refreshReport:true}).review.stage,"withdrawn");
+  assert(report.isRowHiddenByUser(5));
+  ctx.updateSummary(ss,ctx.findDept("d01"),"грудень 2026","test");
+  assert.equal(request("dlStatus",{refreshReport:true}).review.stage,"withdrawn");
+  assert(!summary.isColumnHiddenByUser(3));
+  assert.equal(ctx.sentStamps(ss,"грудень 2026")[0],"test");
   assert.equal(request("tsWithdraw",{version:approval.version}).status,"error");
   assert.equal(request("tsExport").status,"error");
   assert.equal(request("tsExport",half).status,"ok");
@@ -134,6 +173,7 @@ if(require.main===module){
   assert.equal(request("tsRevoke",approval).status,"error");
   assert.equal(request("tsExport").status,"ok");
   assert.equal(request("overview",hr).rows.find(r=>r.id==="d08").worked,2);
+  assert(!totalsSheet.isRowHiddenByUser(2));
   assert(!report.isRowHiddenByUser(17));
   assert.equal(request("tsExport",half).status,"ok");
   console.log("Workflow checks passed");

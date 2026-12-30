@@ -175,6 +175,7 @@ function zToSchedule() {
   const d = new Date(from + "T12:00"); d.setDate(d.getDate() + n - 1);
   const to = [d.getFullYear(), _p2(d.getMonth() + 1), _p2(d.getDate())].join("-");
   if ((state.vacations || []).some(v => v.empId === emp.id && v.from <= to && v.to >= from)) { alert("У графіку вже є відпустка цього працівника на ці дати"); return; }
+  if (vacationBlocked(from,to)) return;
   const code = Z_CODES[zEl("zType").value];
   state.vacations.push({ empId: emp.id, code, from, to, note: "" });
   applyVacationsToMonth(state.year, state.month);

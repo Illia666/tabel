@@ -9,10 +9,71 @@ const canWithdraw = stage => stage === "pending" || stage === "revoked";
 function reviewKey() {
   return JSON.stringify([cloudUrl(),state.currentDept,hrLabel()]);
 }
+let submittingKey = "";
+let knownLocks;
+function activeReview() {
+  return currentReview?.key === reviewKey() ? currentReview : null;
+}
+function protectedDays(key = getPeriodKey(state.year,state.month)) {
+  return knownLocks?.dept === state.currentDept && knownLocks.url === cloudUrl() ? knownLocks.days[key] || 0 : 0;
+}
+function sheetReadOnly() {
+  const info = activeReview();
+  return !!submittingKey || !info || ["pending","approved"].includes(info.stage)
+    || protectedDays() >= getActiveMaxDay(state.year,state.month);
+}
+function editBlocked(day) {
+  if (!sheetReadOnly() && (!day || (day > protectedDays() && day <= getActiveMaxDay(state.year,state.month)))) return false;
+  showToast(activeReview() ? "Редагування цього періоду заблоковано" : "Спочатку перевірте статус табеля");
+  return true;
+}
+function vacationBlocked(from,to) {
+  if (editBlocked()) return true;
+  const clash = Object.entries(activeReview().locks).some(([k,n]) => from <= k+"-"+n && to >= k+"-01");
+  if (clash) showToast("Дати перетинаються з поданим або погодженим табелем");
+  return clash;
+}
+function updateEditControls() {
+  const locked = sheetReadOnly();
+  const controls = [
+    "#fillDateInput","#signerHead","#signerHr","#holidayModeSelect",
+    ".quick-event-box input",".quick-event-box select",".quick-event-box button",
+    "#empModalList input","#empModalList button","#noteModalInput",
+    ...["fillDefaultWorkdays","clearMonth","carryOverAbsences","openEmpModal","addEmployee","resetEmployeesDefault",
+        "addVacation","saveCellNote","applyVacationsNow","zToSchedule","syncFromGoogleSheets"].map(fn=>'button[onclick^="'+fn+'("]')
+  ];
+  document.querySelectorAll(controls.join(",")).forEach(el => el.disabled = locked);
+  document.getElementById("submitSheet").disabled = locked;
+  document.getElementById("holidayModeSelect").disabled = locked || protectedDays() > 0;
+  const table = document.getElementById("tabelTable");
+  table.setAttribute("aria-readonly", String(locked));
+  const until = protectedDays(), max = getActiveMaxDay(state.year,state.month);
+  table.querySelectorAll(".day-th,.day-cell").forEach(el => {
+    const day = el.cellIndex - 2;
+    const disabled = locked || day <= until || day > max;
+    el.classList.toggle("review-locked",disabled);
+    el.setAttribute("aria-disabled",String(disabled));
+    if (disabled && el.classList.contains("day-th")) el.title = "Редагування заблоковано";
+    if (!disabled && el.classList.contains("day-th")) el.title = "Натисніть, щоб позначити/зняти святковий день";
+  });
+  if (locked) {
+    closeNoteModal();
+    closeEmpModal();
+  }
+  window.refreshSelectionLock?.(locked);
+}
+
 function showReview(info, message) {
+  const previous = currentReview;
+  if (info) knownLocks = {dept:state.currentDept,url:cloudUrl(),days:info.locks};
   currentReview = info && {...info, key: reviewKey()};
   const stage = info?.stage;
-  document.getElementById("submitSheet").disabled = ["pending","approved"].includes(stage);
+  if (previous?.frozen && !info?.frozen) {
+    refreshFormFromState();
+    document.getElementById("fillDateInput").value = state.fillDate;
+  }
+  if (previous?.frozen || info?.frozen) renderTable();
+  updateEditControls();
   document.querySelectorAll("[data-withdraw]").forEach(b => b.hidden = !canWithdraw(stage));
   document.querySelectorAll("[data-approved]").forEach(b => b.disabled = stage !== "approved");
   const label = document.getElementById("reviewStatus");
@@ -20,6 +81,9 @@ function showReview(info, message) {
   label.textContent = message || [
     stageNames[stage] || "Статус не перевірено",
     info?.reason,
+    (["pending","approved"].includes(stage) || protectedDays() >= getActiveMaxDay(state.year,state.month)) && "Редагування заблоковано",
+    state.halfMode === "first_half" && protectedDays() > 15 && !info?.frozen && "За цей місяць уже подано повний табель",
+    !sheetReadOnly() && protectedDays() === 15 && "Дні 1–15 заблоковані через поданий аванс",
     stage === "pending" && "Щоб змінити подану копію, відкличте її та подайте знову.",
     stage === "approved" ? "Друк, PDF та Excel містять погоджену копію." : "Друк, PDF та Excel доступні після погодження."
   ].filter(Boolean).join(" · ");

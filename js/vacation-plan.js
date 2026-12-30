@@ -181,6 +181,7 @@ thead{display:table-header-group}tr{break-inside:avoid}.g td{font-weight:700}
     const from=$("vacFrom").value,to=$("vacTo").value;
     if(!from||!to||from>to||Date.parse(to)-Date.parse(from)>3660*86400000)return showToast("Перевірте дати");
     if($("vacEmp").value!==old.empId)return showToast("Не можна переносити відпустку на іншого працівника");
+    if(vacationBlocked(old.from,old.to)||vacationBlocked(from,to))return;
     const moved=old.from!==from||old.to!==to;
     const moves=[...(old.moves||[])];
     if(moved){

@@ -22,6 +22,7 @@
  const ask=()=>{if(!actor.value.trim())actor.value=(prompt("Вкажіть своє ПІБ для журналу змін")||"").trim();actor.oninput();return !!actor.value.trim()};
  bar.title="Ім’я користувача вказується самостійно для історії змін";
  document.addEventListener("click",ev=>{
+   if(ev.target.closest(".review-locked"))return;
    if(!actor.value.trim()&&ev.target.closest("#tabelBody .day-cell,button[onclick^='pushToGoogleSheets']")&&!ask()){
      ev.preventDefault();ev.stopImmediatePropagation();actor.focus();
    }

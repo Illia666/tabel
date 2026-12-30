@@ -4,7 +4,7 @@
  banner.style.cssText="padding:12px 16px;margin:12px 0;border-radius:10px;font-weight:600;font-size:14px";
  document.querySelector(".table-card").before(banner);
  let last="",version=0;
- async function refresh(force=false){
+ async function refresh(force=false,refreshReport=false){
    const id=state.currentDept, period=hrLabel(), key=reviewKey(), token=getPin(id);
    if(!force && last===key+token)return;
    last=key+token;
@@ -14,16 +14,23 @@
    banner.style.background="#e7eff9";banner.style.color="#123251";
    banner.textContent=title;
    if(currentReview?.key!==key) showReview(null);
+   if(refreshReport && cloudUrl() && !token) {
+     cloudSkip[id]=false;
+     await cloudPull();
+     return;
+   }
    if(!cloudUrl()||!token){
      showReview(null,"Для перевірки статусу підключіть таблицю та введіть PIN підрозділу.");
      return;
    }
    try{
-     const resp=await fetch(cloudUrl(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"dlStatus",periodLabel:period,deptId:id,pin:token})});
+     const resp=await fetch(cloudUrl(),{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action:"dlStatus",refreshReport,periodLabel:period,deptId:id,pin:token})});
      const r=await resp.json();
      if(seq!==version || key!==reviewKey())return;
      if(r.status!=="ok")throw Error();
-     showReview(r.review, r.review ? "" : "Оновіть Google Apps Script для погодження табелів.");
+     const valid = r.review && r.locks;
+     showReview(valid ? {...r.review,locks:r.locks,frozen:cleanData(r.frozen)} : null,
+       valid ? "" : "Оновіть Google Apps Script, щоб перевірити доступ до редагування.");
      const late=["Прострочено","Із запізненням"].includes(r.timing);
      banner.style.background=late?"#ffebe5":r.sentAt?"#daf6ec":"#fff3ce";
      banner.style.color=late?"#972d18":r.sentAt?"#07594c":"#684500";
