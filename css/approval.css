@@ -1,18 +1,17 @@
 button:disabled {opacity:.52;cursor:not-allowed}
-#withdrawSheet[hidden] {display:none}
+[data-withdraw][hidden] {display:none!important}
+#withdrawMenu {color:white;border:1px solid #ffffff70;justify-content:center}
 #reviewBar {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:12px 0;font-size:14px}
 #reviewStatus {flex:1 1 300px;font-weight:600}
-#reviewStatus[data-stage=returned] {color:#ad3919}
+#reviewStatus[data-stage=revoked],#reviewStatus[data-stage=returned] {color:#ad3919}
 #reviewStatus[data-stage=approved] {color:#076454}
 #reviewModal {width:96vw;max-width:1600px;max-height:94vh;border:none;border-radius:14px;padding:20px;color:#162e42}
 #reviewModal::backdrop {background:#10294199}
 #reviewModal textarea {width:100%;padding:10px;margin:12px 0;border:1px solid #abc;border-radius:6px}
-.reviewPaper {overflow:auto;max-height:60vh;font-size:13px;margin-bottom:14px}
-.reviewPaper table {border-collapse:collapse;margin:10px 0}
-.reviewPaper th,.reviewPaper td {border:1px solid #b4c4d0;padding:5px;text-align:center;min-width:24px}
-.reviewPaper th,.reviewPaper .ps-grey {background:#edf3f8}
-.reviewPaper .ps-name {min-width:210px;text-align:left;position:sticky;left:0;background:white}
-.reviewPaper .ps-v {writing-mode:vertical-rl}
-.reviewPaper .ps-grp {font-weight:700}
-.reviewPaper .pf-name,.reviewPaper .ps-fill {margin-left:8px}
-@media print {#reviewBar,#reviewModal {display:none!important}}
+
+.reviewPaper {overflow:auto;max-height:65vh;background:#e5e9ee;padding:12px;margin:12px 0;overscroll-behavior:contain}
+#reviewSheetPage {width:297mm;min-height:210mm;box-sizing:border-box;background:#fff;padding:8mm;margin:auto;box-shadow:0 1px 5px #10294133}
+#reviewModal [data-action=tsRevoke] {color:#9e2828;border-color:#dba8a8}
+@media print {
+  #reviewBar,#reviewModal,#deadlineBanner,.container > :not(#printSheet) {display:none!important}
+}

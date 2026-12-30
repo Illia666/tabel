@@ -8,7 +8,7 @@ const ss = {
   getSheets:()=>Object.values(sheets),
   getSheetByName:name=>sheets[name],
   insertSheet(name){
-    const rows = [];
+    const rows = [], hidden = [];
     // Formatting methods are chainable. Keep real values and verify range sizes.
     const chain = obj => new Proxy(obj,{get(target,key,proxy){
       return key in target ? target[key] : () => proxy;
@@ -16,9 +16,18 @@ const ss = {
     return sheets[name] = chain({
       appendRow:r=>rows.push(r),getLastRow:()=>rows.length,
       getLastColumn:()=>Math.max(0,...Array.from(rows,r=>r?.length||0)),
+      hideRows(first,n){for(let i=first;i<first+n;i++) hidden[i-1]=true;},
+      showRows(first,n){for(let i=first;i<first+n;i++) hidden[i-1]=false;},
+      isRowHiddenByUser(i){return !!hidden[i-1];},
+      deleteRows(first,n){rows.splice(first-1,n);hidden.splice(first-1,n);},
+      insertRowsBefore(first,n){
+        rows.splice(first-1,0,...Array.from({length:n},()=>[]));
+        hidden.splice(first-1,0,...Array(n).fill(false));
+      },
       getMaxColumns:()=>60,getMaxRows:()=>1000,
       getRange(i,j,n=1,m=1){
         const range=chain({
+          clearContent(){return range.setValues(Array.from({length:n},()=>Array(m).fill("")));},
           setValues(values){
             assert.equal(values.length,n);
             values.forEach((row,k)=>{
@@ -96,5 +105,36 @@ if(require.main===module){
   assert.equal(request("tsApprove",{...half,...hr,version:pending.review.version}).status,"ok");
   assert.equal(request("overview",{...half,...hr}).rows.find(r=>r.id==="d08").worked,1);
   assert.equal(request("tsExport").snapshot.halfMode,"full");
+  assert.equal(request("tsRevoke",{version:approval.version}).status,"pin");
+  assert.equal(request("tsRevoke",{...hr,version:old}).status,"error");
+  assert.equal(request("tsRevoke",approval).status,"ok");
+  const report=sheets[ctx.findDept("d08").sheetName];
+  assert(report.isRowHiddenByUser(1));
+  assert(!report.isRowHiddenByUser(5));
+  assert(report.isRowHiddenByUser(17));
+  assert(!report.isRowHiddenByUser(report.getLastRow()));
+  report.showRows(1,report.getLastRow());
+  assert.equal(info().stage,"revoked");
+  assert(report.isRowHiddenByUser(17));
+  assert.equal(request("tsExport").status,"error");
+  assert.equal(request("tsRevoke",approval).status,"error");
+  assert.equal(request("tsExport",half).status,"ok");
+  assert.equal(ctx.sentStamps(ss,"грудень 2026")[7],"");
+  assert.equal(sheets["Сумарний"].getRange(2,3).getValues()[0][0],"");
+  assert.match(sheets[ctx.findDept("d08").sheetName].getRange(5,1).getValues()[0][0],/СКАСОВАНО/);
+  assert.equal(request("tsWithdraw",{version:old}).status,"error");
+  assert.equal(request("tsWithdraw",{version:approval.version}).status,"ok");
+  assert.equal(info().stage,"withdrawn");
+  assert.equal(request("tsWithdraw",{version:approval.version}).status,"error");
+  assert.equal(request("tsExport").status,"error");
+  assert.equal(request("tsExport",half).status,"ok");
+  snapshot.halfMode="full";
+  assert.equal(submit().status,"ok");
+  assert.equal(request("tsApprove",{...hr,version:info().version}).status,"ok");
+  assert.equal(request("tsRevoke",approval).status,"error");
+  assert.equal(request("tsExport").status,"ok");
+  assert.equal(request("overview",hr).rows.find(r=>r.id==="d08").worked,2);
+  assert(!report.isRowHiddenByUser(17));
+  assert.equal(request("tsExport",half).status,"ok");
   console.log("Workflow checks passed");
 }

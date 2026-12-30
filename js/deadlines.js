@@ -1,5 +1,6 @@
 (() => {
  const banner=document.createElement("div");
+ banner.id="deadlineBanner";
  banner.style.cssText="padding:12px 16px;margin:12px 0;border-radius:10px;font-weight:600;font-size:14px";
  document.querySelector(".table-card").before(banner);
  let last="",version=0;

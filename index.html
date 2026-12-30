@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Табель обліку робочого часу (Форма № П-5) — Державна служба України у справах дітей</title>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js" integrity="sha384-Pqp51FUN2/qzfxZxBCtF0stpc9ONI6MYZpVqmo8m20SoaQCzf+arZvACkLkirlPz" crossorigin="anonymous" defer></script>
-  <link rel="stylesheet" href="css/base.css?v=20261218">
-<link rel="stylesheet" href="css/approval.css">
+  <link rel="stylesheet" href="css/base.css?v=review2">
+<link rel="stylesheet" href="css/approval.css?v=review3">
 </head>
 <body>
 
@@ -20,6 +20,7 @@
   </div>
   <div class="header-actions">
     <button class="btn btn-primary" id="submitSheet" onclick="pushToGoogleSheets()">Подати табель</button>
+    <button hidden data-withdraw class="btn btn-glass" id="withdrawMenu" onclick="withdrawSheet()">Відмінити надсилання</button>
     <button class="btn btn-glass" onclick="openSheetLink()" title="Відкрити Google Таблицю з табелями у новій вкладці">🔗 Відкрити таблицю</button>
     <button class="btn btn-glass" onclick="openEmpModal()">👥 Працівники</button>
     <button class="btn btn-glass" onclick="openVacModal()" title="Графік відпусток на рік: підставляється в табель автоматично">🏖️ Графік відпусток</button>
@@ -196,7 +197,7 @@
   <div id="reviewBar">
     <span id="reviewStatus" role="status"></span>
     <button class="btn btn-outline btn-sm" onclick="refreshDeadline(true)">Оновити статус</button>
-    <button hidden class="btn btn-outline btn-sm" id="withdrawSheet" onclick="withdrawSheet()">Відкликати надсилання</button>
+    <button hidden data-withdraw class="btn btn-outline btn-sm" id="withdrawSheet" onclick="withdrawSheet()">Відмінити надсилання</button>
   </div>
   <div class="table-card">
     <div class="table-scroll">
@@ -250,7 +251,7 @@
     <p style="font-size:12.5px; color:var(--muted); margin-top:-6px;">Вкажіть відсоток премії та обґрунтування по кожному працівнику, якому пропонується премія. Порожній відсоток — премія не пропонується. Після узгодження головою рядок стає лише для читання.</p>
     <div id="bonusBody" style="max-height:60vh; overflow:auto; margin-bottom:12px;"></div>
     <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
-      <button class="btn btn-outline" id="bonusWithdrawBtn" onclick="withdrawBonus()" title="Прибрати надіслані пропозиції з розгляду (узгоджені залишаються)">↩️ Відкликати надсилання</button>
+      <button class="btn btn-outline" id="bonusWithdrawBtn" onclick="withdrawBonus()" title="Прибрати надіслані пропозиції з розгляду (узгоджені залишаються)">↩️ Відмінити надсилання</button>
       <button class="btn btn-outline" onclick="closeBonusModal()">Закрити</button>
       <button class="btn btn-success" onclick="saveBonus()">📤 Надіслати на узгодження</button>
     </div>
@@ -367,7 +368,7 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="js/app.js?v=review1"></script>
+<script src="js/app.js?v=review3"></script>
 <div class="modal-backdrop" id="zModal"><div class="modal" style="max-height:90vh;overflow:auto">
 <h3>📝 Заява на відпустку</h3>
 <link rel="stylesheet" href="css/vacation-forms.css?v=20261218">
@@ -401,13 +402,13 @@
 <script src="js/vacation-forms.js?v=20261218"></script>
 <link rel="stylesheet" href="css/layout.css?v=20261218">
 <link rel="stylesheet" href="css/theme.css?v=20261222">
-<script src="js/menu-search.js?v=review1"></script>
+<script src="js/menu-search.js?v=review2"></script>
 <script src="js/vacation-log.js?v=20261218"></script>
-<script src="js/vacation-plan.js?v=review1"></script>
-<script src="js/features.js?v=review1"></script>
-<script src="js/dashboard.js?v=review1"></script>
-<script src="js/approval.js?v=review1"></script>
-<script src="js/deadlines.js?v=review1"></script>
-<script src="js/staff.js?v=review1"></script>
+<script src="js/vacation-plan.js?v=review2"></script>
+<script src="js/features.js?v=review2"></script>
+<script src="js/dashboard.js?v=review2"></script>
+<script src="js/approval.js?v=review3"></script>
+<script src="js/deadlines.js?v=review2"></script>
+<script src="js/staff.js?v=review2"></script>
 </body>
 </html>

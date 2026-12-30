@@ -92,38 +92,6 @@
       .table-scroll { overflow: visible !important; }
       .print-only { display: block !important; }
       .table-card { display: none !important; }
-      #printSheet { font-family: "Times New Roman", Times, serif; color: #000; }
-      #printSheet .ps-org { font-size: 12px; margin: 0 0 1px; }
-      #printSheet .ps-org .ps-orgname { font-weight: 700; font-style: italic; text-decoration: underline; margin-left: 6px; }
-      #printSheet .ps-code { font-size: 10px; margin-bottom: 4px; }
-      #printSheet .ps-title { text-align: center; font-weight: 700; font-size: 15px; margin: 3px 0 2px; }
-      #printSheet .ps-month { text-align: center; font-weight: 700; font-size: 12px; margin-bottom: 5px; }
-      #printSheet .ps-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 6px; }
-      #printSheet .ps-norm { font-weight: 700; font-size: 11px; }
-      #printSheet table { border-collapse: collapse; }
-      #printSheet table.ps-box { font-size: 9.5px; text-align: center; flex: 0 0 auto; width: 88mm; table-layout: fixed; }
-      #printSheet table.ps-box th, #printSheet table.ps-box td { border: 0.7px solid #000; padding: 1px 8px; font-weight: 700; }
-      #printSheet table.ps-box td { font-weight: 400; }
-      #printSheet table.ps-box .ps-fill { font-weight: 400; display: block; margin-top: 3px; }
-      #printSheet .ps-dept { text-align: center; font-weight: 700; font-size: 13px; margin: 4px 0 3px; }
-      #printSheet table.ps-table { width: 100%; table-layout: fixed; font-size: 8.5px; }
-      #printSheet .ps-table th, #printSheet .ps-table td { border: 0.7px solid #000; padding: 0; text-align: center; overflow: hidden; }
-      #printSheet .ps-table thead { display: table-header-group; }
-      #printSheet .ps-table tr { page-break-inside: avoid; }
-      #printSheet .ps-table th { font-weight: 700; font-size: 7.5px; background: #f3f5f8; }
-      #printSheet .ps-table th.ps-red { color: #c00000; }
-      #printSheet .ps-table .ps-v { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 21mm; line-height: 1.1; }
-      #printSheet .ps-table .ps-day { height: 19mm; font-size: 8px; }
-      #printSheet .ps-table td.ps-name { text-align: left; padding: 1px 2px; font-size: 7.8px; line-height: 1.15; }
-      #printSheet .ps-table tr.ps-emp td { height: 7.4mm; }
-      #printSheet .ps-table td.ps-grey, #printSheet .ps-table th.ps-grey { background: #d9d9d9; }
-      #printSheet .ps-table td.ps-grp { font-weight: 700; font-size: 9px; height: 5mm; }
-      #printSheet .ps-table td.ps-grp.ps-main { font-size: 12px; height: 6.5mm; }
-      #printSheet .ps-foot { margin-top: 8px; font-size: 11.5px; page-break-inside: avoid; }
-      #printSheet .ps-foot .pf-row { display: flex; align-items: flex-end; gap: 14px; margin-top: 5px; }
-      #printSheet .ps-foot .pf-role { width: 300px; }
-      #printSheet .ps-foot .pf-line { width: 200px; border-bottom: 1px solid #000; height: 14px; }
-      #printSheet .ps-foot .pf-name { min-width: 150px; text-align: center; border-bottom: 1px solid #000; height: 14px; }
       * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     .toolbar {
@@ -449,3 +417,38 @@
     .hr-tbl th { background:#eef2f8; }
     .hr-tbl tr.hr-no td { background:#fde8e8; }
     .hr-tbl tr.hr-ok td.hr-st { background:#dcfce7; }
+
+/* Одна форма для перегляду кадрами та друку П-5. */
+:is(#printSheet, #reviewSheetPage) th {color:#000;position:static}
+      :is(#printSheet, #reviewSheetPage) { font-family: "Times New Roman", Times, serif; color: #000; }
+      :is(#printSheet, #reviewSheetPage) .ps-org { font-size: 12px; margin: 0 0 1px; }
+      :is(#printSheet, #reviewSheetPage) .ps-org .ps-orgname { font-weight: 700; font-style: italic; text-decoration: underline; margin-left: 6px; }
+      :is(#printSheet, #reviewSheetPage) .ps-code { font-size: 10px; margin-bottom: 4px; }
+      :is(#printSheet, #reviewSheetPage) .ps-title { text-align: center; font-weight: 700; font-size: 15px; margin: 3px 0 2px; }
+      :is(#printSheet, #reviewSheetPage) .ps-month { text-align: center; font-weight: 700; font-size: 12px; margin-bottom: 5px; }
+      :is(#printSheet, #reviewSheetPage) .ps-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 6px; }
+      :is(#printSheet, #reviewSheetPage) .ps-norm { font-weight: 700; font-size: 11px; }
+      :is(#printSheet, #reviewSheetPage) table { border-collapse: collapse; }
+      :is(#printSheet, #reviewSheetPage) table.ps-box { font-size: 9.5px; text-align: center; flex: 0 0 auto; width: 88mm; table-layout: fixed; }
+      :is(#printSheet, #reviewSheetPage) table.ps-box th, :is(#printSheet, #reviewSheetPage) table.ps-box td { border: 0.7px solid #000; padding: 1px 8px; font-weight: 700; }
+      :is(#printSheet, #reviewSheetPage) table.ps-box td { font-weight: 400; }
+      :is(#printSheet, #reviewSheetPage) table.ps-box .ps-fill { font-weight: 400; display: block; margin-top: 3px; }
+      :is(#printSheet, #reviewSheetPage) .ps-dept { text-align: center; font-weight: 700; font-size: 13px; margin: 4px 0 3px; }
+      :is(#printSheet, #reviewSheetPage) table.ps-table { width: 100%; table-layout: fixed; font-size: 8.5px; }
+      :is(#printSheet, #reviewSheetPage) .ps-table th, :is(#printSheet, #reviewSheetPage) .ps-table td { border: 0.7px solid #000; padding: 0; text-align: center; overflow: hidden; }
+      :is(#printSheet, #reviewSheetPage) .ps-table thead { display: table-header-group; }
+      :is(#printSheet, #reviewSheetPage) .ps-table tr { page-break-inside: avoid; }
+      :is(#printSheet, #reviewSheetPage) .ps-table th { font-weight: 700; font-size: 7.5px; background: #f3f5f8; }
+      :is(#printSheet, #reviewSheetPage) .ps-table th.ps-red { color: #c00000; }
+      :is(#printSheet, #reviewSheetPage) .ps-table .ps-v { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); max-height: 21mm; line-height: 1.1; }
+      :is(#printSheet, #reviewSheetPage) .ps-table .ps-day { height: 19mm; font-size: 8px; }
+      :is(#printSheet, #reviewSheetPage) .ps-table td.ps-name { text-align: left; padding: 1px 2px; font-size: 7.8px; line-height: 1.15; }
+      :is(#printSheet, #reviewSheetPage) .ps-table tr.ps-emp td { height: 7.4mm; }
+      :is(#printSheet, #reviewSheetPage) .ps-table td.ps-grey, :is(#printSheet, #reviewSheetPage) .ps-table th.ps-grey { background: #d9d9d9; }
+      :is(#printSheet, #reviewSheetPage) .ps-table td.ps-grp { font-weight: 700; font-size: 9px; height: 5mm; }
+      :is(#printSheet, #reviewSheetPage) .ps-table td.ps-grp.ps-main { font-size: 12px; height: 6.5mm; }
+      :is(#printSheet, #reviewSheetPage) .ps-foot { margin-top: 8px; font-size: 11.5px; page-break-inside: avoid; }
+      :is(#printSheet, #reviewSheetPage) .ps-foot .pf-row { display: flex; align-items: flex-end; gap: 14px; margin-top: 5px; }
+      :is(#printSheet, #reviewSheetPage) .ps-foot .pf-role { width: 300px; }
+      :is(#printSheet, #reviewSheetPage) .ps-foot .pf-line { width: 200px; border-bottom: 1px solid #000; height: 14px; }
+      :is(#printSheet, #reviewSheetPage) .ps-foot .pf-name { min-width: 150px; text-align: center; border-bottom: 1px solid #000; height: 14px; }

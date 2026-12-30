@@ -355,6 +355,13 @@ function doPost(e) {
       if(!period)return jsonOut({status:"error"});
       var sent=sentStamps(ss,period.label)[dept.index],first=dlProps_().getProperty(dlFirst_(period,dept.id));
       var review=reviews_(ss,period.label)[dept.id];
+      // Старі скасовані табелі ще можуть бути розгорнуті.
+      if(review && ["revoked","returned"].indexOf(review.stage)>=0 && lock.tryLock(1000)){
+        locked=true;
+        review=reviews_(ss,period.label)[dept.id];
+        if(review && ["revoked","returned"].indexOf(review.stage)>=0)
+          hideForRevision_(ss,dept,period.label,review.stage==="revoked");
+      }
       if(review) sent=["pending","approved"].indexOf(review.stage)>=0?review.submitted:"";
       return jsonOut({status:"ok",review:!review && sent?{stage:"legacy"}:reviewInfo_(review),sentAt:sent,firstAt:first?dlPretty_(first):"",timing:dlStatus_(period,sent,first,dlTime_(new Date()))});
     }
@@ -365,9 +372,9 @@ function doPost(e) {
       if(saved.status==="ok")wfLog_(ss,dept.id,who,before,data.deptData);
       return jsonOut(saved);
     }
-    if (["tsReview","tsApprove","tsReturn"].indexOf(action)>=0 && pin!==getPinValue(ADMIN_DEPT))
+    if (["tsReview","tsApprove","tsRevoke","tsReturn"].indexOf(action)>=0 && pin!==getPinValue(ADMIN_DEPT))
       return jsonOut({status:"pin",message:"Потрібен PIN відділу кадрів"});
-    if (["tsSubmit","tsReview","tsWithdraw","tsApprove","tsReturn","tsExport"].indexOf(action)>=0)
+    if (["tsSubmit","tsReview","tsWithdraw","tsApprove","tsRevoke","tsReturn","tsExport"].indexOf(action)>=0)
       return jsonOut(reviewAction_(ss,dept,data));
     if(action==="sync") throw Error("Пряма синхронізація вимкнена. Подайте табель на погодження.");
     return jsonOut({ status: "error", message: "Невідома дія: " + action });
@@ -611,6 +618,7 @@ function handleSync(data, ss, dept) {
     sh.insertColumnsAfter(sh.getMaxColumns(), totalCols - sh.getMaxColumns());
   }
 
+  sh.showRows(start,blockRows);
   var blk = sh.getRange(start, 1, blockRows, sh.getMaxColumns());
   blk.breakApart();
   blk.clear();
@@ -1119,12 +1127,20 @@ function reviewAction_(ss,dept,d) {
     if(r.stage!=="approved" && !(a==="tsReview" && r.stage==="pending")) throw Error("Табель недоступний");
     return {status:"ok",review:reviewInfo_(r),snapshot:snapshot()};
   }
-  if(r.stage!=="pending" || r.version!==d.version) throw Error("Статус змінився. Оновіть список і перегляньте табель повторно.");
+  var required=a==="tsRevoke"?"approved":"pending";
+  var withdrawRevoked=a==="tsWithdraw" && r.stage==="revoked";
+  if((r.stage!==required && !withdrawRevoked) || r.version!==d.version) throw Error("Статус змінився. Оновіть список і перегляньте табель повторно.");
   var stage="withdrawn", reason="";
-  if(a==="tsReturn"){
+  if(a==="tsRevoke"){
+    stage="revoked";
+    reason=String(d.reason||"").trim().slice(0,1000);
+    markRevoked_(ss,dept,label,true);
+    SpreadsheetApp.flush();
+  } else if(a==="tsReturn"){
     stage="returned";
     reason=String(d.reason||"").trim();
     if(!reason || reason.length>1000) throw Error("Вкажіть причину до 1000 символів");
+    markRevoked_(ss,dept,label,false);
   } else if(a==="tsApprove"){
     var result=handleSync(snapshot(),ss,dept);
     if(result.status!=="ok") return result;
@@ -1159,4 +1175,44 @@ function reportSnapshot_(s){
     signerHead:field(s.signerHead),signerHr:field(s.signerHr),employees:employees,records:records,notes:notes,
     holidays:s.holidays.filter(function(n){return Number.isInteger(n)&&n>0&&n<=31;}),
     shortDays:Math.max(0,Math.min(days,Number(s.shortDays)||0))};
+}
+
+// Зберігаємо мітку періоду для заміни блоку при повторному погодженні.
+function hideForRevision_(ss,dept,label,revoked){
+  var sh=ss.getSheetByName(dept.sheetName);
+  if(!sh || !sh.getLastRow()) return;
+  var period=dlParse_(label);
+  var tag="#"+period.key.slice(0,7)+(period.key.slice(-2)==="15"?"-1":"");
+  var data=sh.getRange(1,1,sh.getLastRow(),1).getValues();
+  var start=data.findIndex(function(row){return row[0]===tag;});
+  if(start<0) return;
+  var end=start+1;
+  while(end<data.length && !/^#\d{4}-\d{2}(-1)?$/.test(data[end][0])){
+    if(data[end++][0]==="Працівник відділу бухгалтерського обліку та звітності") break;
+  }
+  var title=start+5;
+  if(end<=title) return;
+  var text=(revoked?"ПОГОДЖЕННЯ СКАСОВАНО — ":"")+label+" — НА ДООПРАЦЮВАННІ";
+  if(data[title-1][0]!==text){
+    sh.getRange(title,1).setValue(text).setFontColor("#a32020").setBackground("#fee2e2");
+  }
+  if(sh.isRowHiddenByUser(title)) sh.showRows(title,1);
+  if(!sh.isRowHiddenByUser(start+1)) sh.hideRows(start+1,4);
+  if(!sh.isRowHiddenByUser(title+1)) sh.hideRows(title+1,end-title);
+}
+
+function markRevoked_(ss,dept,label,revoked){
+  hideForRevision_(ss,dept,label,revoked);
+  var summary=ss.getSheetByName("Зведення");
+  if(summary && summary.getLastColumn()>2){
+    var col=summary.getRange(1,1,1,summary.getLastColumn()).getValues()[0].indexOf(label);
+    if(col>=2) summary.getRange(dept.index+2,col+1).setValue("").setBackground("#fde2e2");
+  }
+  var totals=ss.getSheetByName("Сумарний");
+  if(totals && totals.getLastRow()>1){
+    var keys=totals.getRange(2,1,totals.getLastRow()-1,2).getValues();
+    keys.forEach(function(row,i){
+      if(row[0]===label && row[1]===dept.name) totals.getRange(i+2,3,1,10).clearContent();
+    });
+  }
 }
