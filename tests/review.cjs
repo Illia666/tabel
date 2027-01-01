@@ -203,5 +203,19 @@ if(require.main===module){
   assert(!totalsSheet.isRowHiddenByUser(2));
   assert(!report.isRowHiddenByUser(17));
   assert.equal(request("tsExport",half).status,"ok");
+  // Виправлення кадрами перед погодженням
+  assert.equal(request("tsRevoke",{...hr,version:info().version}).status,"ok");
+  assert.equal(submit().status,"ok");
+  const sent=request("tsReview",hr), fixed=structuredClone(sent.snapshot);
+  fixed.records.a[2]="В"; fixed.hours.a[2]=0;
+  const payload={version:sent.review.version,snapshot:fixed};
+  assert.equal(request("tsApproveEdited",payload).status,"pin");
+  assert.equal(request("tsApproveEdited",{...hr,...payload,snapshot:{...fixed,employees:[]}}).status,"error");
+  assert.equal(request("tsApproveEdited",{...hr,...payload}).status,"ok");
+  assert.equal(info().stage,"approved");
+  assert.equal(request("tsExport").snapshot.records.a[2],"В");
+  const after=request("tsReview",hr);
+  assert.equal(after.previous.records.a[2],sent.snapshot.records.a[2]);
+  assert.equal(request("tsApproveEdited",{...hr,...payload}).status,"error");
   console.log("Workflow checks passed");
 }

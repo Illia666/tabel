@@ -19,3 +19,6 @@ button:disabled {opacity:.52;cursor:not-allowed}
 #tabelTable .review-locked:hover {outline:none;box-shadow:none}
 .quick-event-box :disabled, .toolbar :disabled {cursor:not-allowed;opacity:.65}
 #reviewStatus[data-stage=pending] {color:#805100}
+.editBox {border:none;border-radius:12px;padding:18px;width:min(360px,92vw);color:#162e42}
+.editBox b,.editBox label {display:block;margin-bottom:10px}
+.editBox input,.editBox select {display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px}
