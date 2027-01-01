@@ -217,5 +217,14 @@ if(require.main===module){
   const after=request("tsReview",hr);
   assert.equal(after.previous.records.a[2],sent.snapshot.records.a[2]);
   assert.equal(request("tsApproveEdited",{...hr,...payload}).status,"error");
+  // Хто відсутній
+  assert.equal(request("dayStatus",{date:"2026-12-01"}).status,"pin");
+  assert.equal(request("dayStatus",{...hr,date:"x"}).status,"error");
+  const absent=structuredClone(draft);
+  absent.vacations=[{empId:"a",code:"В",from:"2027-03-01",to:"2027-03-05"}];
+  assert.equal(request("save",{deptId:"d02",pin:"d02",deptData:absent,periodLabel:"березень 2027",force:true}).status,"ok");
+  const day=request("dayStatus",{...hr,date:"2027-03-02"});
+  assert.equal(day.people.filter(p=>p.code==="В").length,1);
+  assert(day.missing.length>0);
   console.log("Workflow checks passed");
 }

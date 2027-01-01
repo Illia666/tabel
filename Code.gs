@@ -322,7 +322,7 @@ function doPost(e) {
     }
     var data = JSON.parse(e.postData.contents);
     var action = data.action || "sync";
-    if (["load","dlStatus","wfHistory","overview","headOverview","dlGet"].indexOf(action)<0) {
+    if (["load","dlStatus","wfHistory","overview","headOverview","dlGet","dayStatus"].indexOf(action)<0) {
       if (!lock.tryLock(25000)) return jsonOut({status:"error",message:"Сервер зайнятий. Повторіть збереження за кілька секунд."});
       locked=true;
     }
@@ -340,6 +340,11 @@ function doPost(e) {
       if (action === "headOverview") return jsonOut(dlOverview_(ss, String(data.periodLabel || "")));
       if (action === "bonusAll") return jsonOut(bonusAll(ss, String(data.period || "")));
       return jsonOut(bonusApprove(ss, data));
+    }
+    if (action === "dayStatus") {
+      var pd = checkPin("__day", pin, [getPinValue(ADMIN_DEPT), getPinValue("head")]);
+      if (pd) return jsonOut({ status: "pin", message: pd });
+      return jsonOut(dayStatus_(ss, String(data.date || "")));
     }
     var dept = findDept(data.deptId);
     if (!dept) return jsonOut({ status: "error", message: "Невідомий підрозділ" });
@@ -391,6 +396,28 @@ function doPost(e) {
   } finally {
     if (locked) {try { SpreadsheetApp.flush(); } finally { lock.releaseLock(); }}
   }
+}
+
+// ---------- Хто відсутній у вибраний день ----------
+// Відмітка в табелі має перевагу; порожній день доповнюється з графіка відпусток.
+function dayStatus_(ss, date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { status: "error", message: "Некоректна дата" };
+  var month = date.slice(0, 7), day = Number(date.slice(8)), people = [], missing = [];
+  DEPARTMENTS.forEach(function (d) {
+    var data;
+    try { var cur = readDept(ss, d.id); data = cur && JSON.parse(cur.json); } catch (err) { data = null; }
+    if (!data) { missing.push(d.short); return; }
+    var records = (data.records || {})[month] || {};
+    (data.employees || []).forEach(function (e) {
+      var code = String((records[e.id] || {})[day] || "").trim();
+      if (!code) (data.vacations || []).forEach(function (v) {
+        if (String(v.empId) === String(e.id) && v.from <= date && date <= v.to) code = v.code;
+      });
+      if (code && ["Р", "РС", "РВ", "ВЧ", "РН", "НУ"].indexOf(code) < 0)
+        people.push({ name: String(e.name || "").split(",")[0], dept: d.short, code: code });
+    });
+  });
+  return { status: "ok", people: people, missing: missing };
 }
 
 // ---------- Преміювання (аркуш "Премії") ----------

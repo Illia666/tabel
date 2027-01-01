@@ -22,3 +22,8 @@ button:disabled {opacity:.52;cursor:not-allowed}
 .editBox {border:none;border-radius:12px;padding:18px;width:min(360px,92vw);color:#162e42}
 .editBox b,.editBox label {display:block;margin-bottom:10px}
 .editBox input,.editBox select {display:block;width:100%;box-sizing:border-box;padding:8px;margin-top:4px}
+.helpBox {border:none;border-radius:14px;padding:22px;width:min(720px,94vw);max-height:90vh;color:#162e42}
+.helpBox::backdrop {background:#10294199}
+.helpBox li {margin-bottom:8px}
+.helpBox table {width:100%;border-collapse:collapse;font-size:13px}
+.helpBox td {border-bottom:1px solid #dde;padding:5px;text-align:left}
