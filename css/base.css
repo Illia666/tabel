@@ -385,7 +385,7 @@
     }
     .emp-list-item {
       display: grid;
-      grid-template-columns: 48px 72px 1.2fr 1.2fr 36px;
+      grid-template-columns: 48px 72px 52px 1.2fr 1.2fr 36px;
       gap: 8px;
       margin-bottom: 8px;
       align-items: center;
@@ -452,3 +452,4 @@
       :is(#printSheet, #reviewSheetPage) .ps-foot .pf-role { width: 300px; }
       :is(#printSheet, #reviewSheetPage) .ps-foot .pf-line { width: 200px; border-bottom: 1px solid #000; height: 14px; }
       :is(#printSheet, #reviewSheetPage) .ps-foot .pf-name { min-width: 150px; text-align: center; border-bottom: 1px solid #000; height: 14px; }
+:is(#printSheet, #reviewSheetPage) .ps-table td small { display:block; font-size:7px; line-height:1; }

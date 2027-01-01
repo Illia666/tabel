@@ -706,7 +706,7 @@ function handleSync(data, ss, dept) {
   var rTop = R0 + 12, rMid = R0 + 13, rBot = R0 + 14;
 
   sh.getRange(rTop, 1, 3, 1).merge().setValue("№\nп/п");
-  sh.getRange(rTop, 2, 3, 1).merge().setValue("Таб.\n№");
+  sh.getRange(rTop, 2, 3, 1).merge().setValue("Таб. №\nСтать");
   sh.getRange(rTop, 3, 3, 1).merge().setValue("Прізвище, ім'я, по-батькові, посада");
 
   sh.getRange(rTop, dayStartCol, 1, daysInMonth).merge()
@@ -799,9 +799,11 @@ function handleSync(data, ss, dept) {
     tot.count++; tot.worked += worked; tot.study += study; tot.leave += leave; tot.maternity += maternity;
     tot.unpaid += unpaidOther; tot.sick += sick; tot.trip += trip; tot.other += other;
 
-    var rowVals = [Number(emp.num) || emp.num, Number(emp.tabNo) || emp.tabNo || "", String(emp.name || "").trim()];
+    var rowVals = [Number(emp.num) || emp.num, [Number(emp.tabNo) || emp.tabNo || "", emp.sex].filter(Boolean).join("\n"), String(emp.name || "").trim()];
     for (var d = 1; d <= daysInMonth; d++) {
-      rowVals.push(d <= maxActiveDay && empRec[d] ? empRec[d] : "");
+      var mark = d <= maxActiveDay && empRec[d] ? empRec[d] : "";
+      var markHours = mark ? workHours_(mark, ((data.hours||{})[emp.id]||{})[d]) : 0;
+      rowVals.push(markHours ? mark + "\n" + markHours : mark);
     }
     rowVals.push(worked, study || "", leave || "", maternity || "", unpaidOther || "", sick || "", trip || "", other || "", "", maxActiveDay);
 
@@ -1077,7 +1079,7 @@ function wfLog_(ss,id,who,before,after){
   var a=staff(before),b=staff(after);
   names.forEach(function(name,id){
     var x=a.get(id)||{},y=b.get(id)||{};
-    Object.entries({name:"ПІБ, посада",tabNo:"Табельний №",vacBase:"Основна",vacExtra:"Додаткова",vacDs:"Стаж",workYears:"Робочі роки"}).forEach(function(pair){
+    Object.entries({name:"ПІБ, посада",sex:"Стать",tabNo:"Табельний №",vacBase:"Основна",vacExtra:"Додаткова",vacDs:"Стаж",workYears:"Робочі роки"}).forEach(function(pair){
       var key=pair[0];add(name+" · "+pair[1],JSON.stringify(x[key]??""),JSON.stringify(y[key]??""));
     });
   });
@@ -1230,7 +1232,7 @@ function reportSnapshot_(s){
       if(records[id][i]) hours[id][i]=workHours_(records[id][i],s.hours && s.hours[id] && s.hours[id][i]);
       if(s.notes[id] && s.notes[id][i]) notes[id][i]=field(s.notes[id][i]);
     }
-    return {id:id,dept:field(e.dept),num:field(e.num),tabNo:field(e.tabNo),name:field(e.name)};
+    return {id:id,dept:field(e.dept),num:field(e.num),tabNo:field(e.tabNo),name:field(e.name),sex:["ч","ж"].indexOf(e.sex)>=0?e.sex:""};
   });
   return {year:s.year,month:s.month,halfMode:s.halfMode,fillDate:field(s.fillDate),
     signerHead:field(s.signerHead),signerHr:field(s.signerHr),employees:employees,records:records,notes:notes,hours:hours,

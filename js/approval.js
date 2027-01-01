@@ -258,11 +258,11 @@ async function reviewSheet(id,archive=false) {
       const rec=s.records[emp.id]||{};
       const sum=totalHours(rec,s.hours?.[emp.id],max);
       hourList.push(name+" · "+sum+" год");
-      tr.cells[2].title=sum+" год";
+      tr.cells[3].title=sum+" год";
       if(prev && !old)changes.push("Додано · "+emp.name);
-      if(old && ["name","dept","tabNo","num"].some(k=>String(emp[k])!==String(old[k])))changes.push("Змінено дані · "+emp.name);
+      if(old && ["name","dept","tabNo","num","sex"].some(k=>String(emp[k]??"")!==String(old[k]??"")))changes.push("Змінено дані · "+emp.name);
       for(let day=1;day<=max;day++){
-        const td=tr.cells[day+2], value=reviewDay(s,emp.id,day);
+        const td=tr.cells[day+3], value=reviewDay(s,emp.id,day);
         const previous=old?reviewDay(prev,emp.id,day):"";
         const description=name+", "+day+" число · "+(old && previous!==value?previous+" → ":"")+value;
         targets.push({td,id:emp.id,day,description});
@@ -301,19 +301,19 @@ async function reviewSheet(id,archive=false) {
       }
     });
     if(editing && actionable) page.querySelectorAll("tr.ps-emp").forEach((tr,i)=>{
-      [tr.cells[1],tr.cells[2]].forEach(td=>{
+      [tr.cells[1],tr.cells[2],tr.cells[3]].forEach(td=>{
         td.style.cursor="pointer";
         td.onclick=async()=>{
           const e=draft.employees[i];
-          const a=await editForm(dialog,"Дані працівника",[["tabNo","Табельний номер",e.tabNo??""],["name","ПІБ, посада",e.name]]);
+          const a=await editForm(dialog,"Дані працівника",[["tabNo","Табельний номер",e.tabNo??""],["sex","Стать",e.sex||"",["","ч","ж"]],["name","ПІБ, посада",e.name]]);
           if(!a || !a.name)return;
           if(a.tabNo!==String(e.tabNo??""))e.tabNo=a.tabNo;
-          e.name=a.name;redraw();
+          e.name=a.name;e.sex=a.sex;redraw();
         };
       });
     });
     q(".version-tools span").textContent=[prev?"Змінено клітинок · "+differences.length+" (жовті)":"Перше подання",
-      actionable&&pending?(editing?"Редагування: натисніть на день, табельний номер або ПІБ":"Клік по дню — зауваження кадрів"):""].filter(Boolean).join(" · ");
+      actionable&&pending?(editing?"Редагування: натисніть на день, табельний номер, стать або ПІБ":"Клік по дню — зауваження кадрів"):""].filter(Boolean).join(" · ");
     function annotate(){
       detail.replaceChildren();
       const line=(text,td)=>{
